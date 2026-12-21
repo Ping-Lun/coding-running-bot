@@ -56,6 +56,25 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(300px,1fr)
 .ring span{font-size:12px;color:var(--muted);display:block;line-height:1.4}
 .note{font-size:12px;color:var(--faint);margin-top:10px;line-height:1.5}
 
+/* 天氣 */
+.wx{display:flex;flex-direction:column;gap:10px}
+.city{background:var(--panel2);border-radius:14px;padding:12px 14px}
+.city-top{display:flex;align-items:center;gap:12px}
+.city-ico{font-size:34px;line-height:1;width:42px;text-align:center}
+.city-main{flex:1;min-width:0}
+.city-name{font-size:13px;color:var(--muted)}
+.city-temp{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+.city-temp small{font-size:13px;font-weight:400;color:var(--muted);margin-left:6px}
+.city-wx{font-size:13px;color:var(--ink)}
+.city-pop{text-align:right;white-space:nowrap}
+.city-pop b{font-size:22px;color:#60a5fa;font-variant-numeric:tabular-nums;display:block;line-height:1.15}
+.city-pop span{font-size:12px;color:var(--muted)}
+.periods{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.per{border-top:1px solid #ffffff12;padding-top:8px;font-size:12px;color:var(--muted);line-height:1.5}
+.per b{color:var(--ink);font-weight:600;font-size:13px}
+.popbar{height:4px;border-radius:99px;background:#ffffff14;margin-top:4px;overflow:hidden}
+.popbar i{display:block;height:100%;background:#60a5fa;border-radius:99px}
+
 /* 新聞 */
 .newscard{flex:1;min-height:260px;display:flex;flex-direction:column}
 .newsbody{overflow-y:auto;flex:1;padding-right:4px}
@@ -437,6 +456,7 @@ svg .accent-s{stroke:var(--accent);transition:stroke .4s}
     <div class="quick">
       <button data-q="你現在在忙什麼？">在忙什麼？</button>
       <button data-q="我的 Claude 用量還剩多少？">用量還剩多少？</button>
+      <button data-q="今天天氣如何？要帶傘嗎？">要帶傘嗎？</button>
       <button data-q="講個笑話">講個笑話</button>
       <button data-q="我好累，鼓勵我一下">鼓勵我一下</button>
     </div>
@@ -468,6 +488,11 @@ svg .accent-s{stroke:var(--accent);transition:stroke .4s}
   </aside>
 
   <aside class="col col3">
+    <div class="card">
+      <h3>天氣 <span class="more"><button class="ghost" id="wxRefresh">重新整理</button></span></h3>
+      <div class="wx" id="wx"><div class="empty">天氣載入中…</div></div>
+      <div class="credit" id="wxCredit"></div>
+    </div>
     <div class="card">
       <h3>Claude 用量 <span class="more note" id="usageAge" style="margin:0"></span></h3>
       <div class="usage">
@@ -618,6 +643,45 @@ function drawUsage(){
 }
 async function pollUsage(){ try { usage = await (await fetch('/api/usage', {cache:'no-store'})).json(); $('chatMode').textContent = usage.ai ? 'AI 模式' : '離線模式'; } catch {} drawUsage(); }
 pollUsage(); setInterval(pollUsage, 15000); setInterval(drawUsage, 30000);
+
+// ===== 天氣 =====
+const wxIcon = (t, code) => { t = String(t || '');
+  if (/雷/.test(t)) return '⛈️'; if (/雪/.test(t)) return '🌨️'; if (/雨/.test(t)) return '🌧️'; if (/霧/.test(t)) return '🌫️';
+  if (/晴/.test(t) && /雲/.test(t)) return '🌤️'; if (/晴/.test(t)) return '☀️'; if (/陰/.test(t)) return '☁️'; if (/雲/.test(t)) return '⛅'; return '🌡️'; };
+const perLabel = (start) => { const d = new Date(start), h = d.getHours(), today = new Date();
+  const tmr = new Date(); tmr.setDate(today.getDate() + 1);
+  const day = d.toDateString() === today.toDateString() ? '今天' : d.toDateString() === tmr.toDateString() ? '明天' : (d.getMonth() + 1) + '/' + d.getDate();
+  return day + (h >= 18 ? '晚上' : h >= 6 ? '白天' : '凌晨'); };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+function drawWeather(w){
+  const box = $('wx'); box.textContent = '';
+  if (w.error === 'no-key' || w.error === 'bad-key') {
+    box.append(el('div', 'empty', w.error === 'no-key' ? '還沒設定氣象署金鑰。到 opendata.cwa.gov.tw 註冊會員取得授權碼，放進 config.json 的 "cwaApiKey"。' : '氣象署金鑰不正確，請檢查 config.json 的 "cwaApiKey"。'));
+    $('wxCredit').textContent = ''; return; }
+  if (w.error && !(w.cities || []).length) { box.append(el('div', 'empty', w.error)); return; }
+  (w.cities || []).forEach(c => {
+    const p = c.periods[0] || {};
+    const card = el('div', 'city'); const top = el('div', 'city-top');
+    top.append(el('div', 'city-ico', wxIcon((c.now && c.now.weather) || p.wx)));
+    const m = el('div', 'city-main'); m.append(el('div', 'city-name', c.name + (c.now && c.now.station ? '・' + c.now.station + '測站' : '')));
+    const t = el('div', 'city-temp', c.now && c.now.temp !== null ? Math.round(c.now.temp) + '°C' : (p.minT != null ? p.minT + '–' + p.maxT + '°C' : '–'));
+    if (c.now && c.now.temp !== null && p.minT != null) t.append(el('small', '', p.minT + '–' + p.maxT + '°C'));
+    m.append(t, el('div', 'city-wx', p.wx || (c.missing ? '找不到這個縣市' : '')));
+    const pop = el('div', 'city-pop'); pop.append(el('b', '', p.pop != null ? p.pop + '%' : '–'), el('span', '', '降雨機率'));
+    top.append(m, pop); card.append(top);
+    const ps = el('div', 'periods');
+    c.periods.slice(0, 3).forEach(q => { const d = el('div', 'per'); d.append(el('b', '', perLabel(q.start)), el('div', '', wxIcon(q.wx) + ' ' + (q.minT ?? '?') + '–' + (q.maxT ?? '?') + '°C'),
+      el('div', '', '☔ ' + (q.pop ?? '?') + '%'));
+      const bar = el('div', 'popbar'); const i = el('i'); i.style.width = (q.pop || 0) + '%'; bar.append(i); d.append(bar); ps.append(d); });
+    card.append(ps); box.append(card);
+  });
+  const obs = (w.cities || []).map(c => c.now && c.now.time).filter(Boolean)[0];
+  $('wxCredit').textContent = '資料來源：中央氣象署開放資料' + (obs ? '　觀測時間 ' + dt(obs) : '') + '　更新於 ' + dt(w.fetchedAt);
+}
+async function pollWeather(){ try { drawWeather(await (await fetch('/api/weather', {cache:'no-store'})).json()); } catch {} }
+$('wxRefresh').onclick = async () => { const b = $('wxRefresh'); b.disabled = true; b.textContent = '更新中…';
+  try { drawWeather(await (await fetch('/api/weather/refresh', {method:'POST'})).json()); } catch {} b.disabled = false; b.textContent = '重新整理'; };
+pollWeather(); setInterval(pollWeather, 10 * 60 * 1000);
 
 // ===== 新聞 =====
 const safeLink = (a, url) => { if (/^https:\/\//.test(url)) { a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; } };

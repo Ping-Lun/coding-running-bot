@@ -181,6 +181,76 @@ async function summarize(items) {
   return { kind: 'ai', date: dayKey(), generatedAt: Date.now(), model: lastGoodModel || geminiModel(), points };
 }
 
+// ---------- 天氣（中央氣象署開放資料） ----------
+// 金鑰放在 config.json 的 "cwaApiKey"（到 https://opendata.cwa.gov.tw 註冊會員取得），
+// 縣市放在 "weatherCities"，例如 ["臺中市", "桃園市"]。
+const CWA = process.env.AGENT_STUDIO_CWA_BASE || 'https://opendata.cwa.gov.tw/api/v1/rest/datastore/';   // 測試時可換成假伺服器
+const WEATHER_TTL = 30 * 60 * 1000;
+// 每個縣市優先用哪個測站的即時氣溫
+const MAIN_STATION = { '臺北市': '臺北', '新北市': '板橋', '桃園市': '新屋', '臺中市': '臺中', '臺南市': '臺南', '高雄市': '高雄', '基隆市': '基隆', '新竹市': '新竹', '嘉義市': '嘉義', '花蓮縣': '花蓮', '宜蘭縣': '宜蘭', '臺東縣': '臺東' };
+let weather = { cities: [], fetchedAt: 0, error: null };
+let weatherBusy = null;
+const cwaKey = () => process.env.AGENT_STUDIO_CWA_KEY || config().cwaApiKey || '';
+const cityList = () => {
+  const c = config().weatherCities;
+  return (Array.isArray(c) && c.length ? c : ['臺中市', '桃園市']).map(x => String(x).replace(/台/g, '臺')).slice(0, 4);
+};
+
+async function cwa(dataset, params) {
+  const q = new URLSearchParams({ format: 'JSON', ...params });
+  const r = await fetch(CWA + dataset + '?' + q, { headers: { Authorization: cwaKey() }, signal: AbortSignal.timeout(15000) });
+  const t = await r.text();
+  if (!r.ok) throw new Error('cwa ' + r.status + ': ' + t.slice(0, 120));
+  return JSON.parse(t);
+}
+
+const num = v => { const n = parseFloat(v); return Number.isFinite(n) && n > -90 ? n : null; };
+
+async function refreshWeather() {
+  if (weatherBusy) return weatherBusy;
+  weatherBusy = (async () => {
+    if (!cwaKey()) { weather = { cities: [], fetchedAt: Date.now(), error: 'no-key' }; return; }
+    const cities = cityList();
+    try {
+      // 今明 36 小時預報：天氣現象 Wx、降雨機率 PoP、最低／最高溫 MinT／MaxT、舒適度 CI
+      const fc = await cwa('F-C0032-001', { locationName: cities.join(',') });
+      const locs = (fc.records && fc.records.location) || [];
+      // 即時觀測（局屬氣象站）：現在氣溫
+      let stations = [];
+      try { const ob = await cwa('O-A0003-001', {}); stations = (ob.records && (ob.records.Station || ob.records.location)) || []; }
+      catch (e) { logError('weather-obs', e); }
+
+      weather.cities = cities.map(name => {
+        const loc = locs.find(l => l.locationName === name);
+        const el = n => ((loc && loc.weatherElement) || []).find(e => e.elementName === n);
+        const times = (el('Wx') || {}).time || [];
+        const periods = times.map((t, i) => {
+          const at = (n, k = 'parameterName') => { const x = (el(n) || {}).time; return x && x[i] && x[i].parameter ? x[i].parameter[k] : null; };
+          return { start: Date.parse(String(t.startTime).replace(' ', 'T') + '+08:00'), end: Date.parse(String(t.endTime).replace(' ', 'T') + '+08:00'),
+            wx: at('Wx'), wxCode: num(at('Wx', 'parameterValue')), pop: num(at('PoP')), minT: num(at('MinT')), maxT: num(at('MaxT')), ci: at('CI') };
+        });
+        const inCity = stations.filter(s => s.GeoInfo && String(s.GeoInfo.CountyName).replace(/台/g, '臺') === name && s.WeatherElement && num(s.WeatherElement.AirTemperature) !== null);
+        const st = inCity.find(s => s.StationName === MAIN_STATION[name]) || inCity[0];
+        const now = st ? { temp: num(st.WeatherElement.AirTemperature), weather: st.WeatherElement.Weather && st.WeatherElement.Weather !== '-99' ? st.WeatherElement.Weather : null,
+          humidity: num(st.WeatherElement.RelativeHumidity), station: st.StationName, time: Date.parse((st.ObsTime && st.ObsTime.DateTime) || '') || null } : null;
+        return { name, now, periods, missing: !loc };
+      });
+      weather.fetchedAt = Date.now(); weather.error = null;
+    } catch (e) {
+      logError('weather', e);
+      weather.error = /cwa 401/.test(e.message) ? 'bad-key' : '氣象署資料暫時抓不到';
+      weather.fetchedAt = Date.now();
+    }
+  })().finally(() => { weatherBusy = null; });
+  return weatherBusy;
+}
+
+function weatherText() {
+  if (!weather.cities.length) return '';
+  return weather.cities.map(c => { const p = c.periods[0] || {};
+    return c.name + (c.now && c.now.temp !== null ? '現在 ' + c.now.temp + '°C，' : '') + (p.wx || '') + '，' + (p.minT ?? '?') + '–' + (p.maxT ?? '?') + '°C，降雨機率 ' + (p.pop ?? '?') + '%'; }).join('；');
+}
+
 // ---------- 聊天 ----------
 const JOKES = [
   '為什麼程式設計師分不清萬聖節和聖誕節？因為 Oct 31 = Dec 25 🎃',
@@ -201,6 +271,12 @@ function offlineReply(text) {
   if (/笑話|好笑|joke/i.test(t)) return JOKES[Math.floor(Math.random() * JOKES.length)];
   if (/累|煩|難過|加油|鼓勵/.test(t)) return '你已經做得很好了！休息一下喝口水，剩下的交給我 🤖';
   if (/幾點|時間/.test(t)) return '現在是 ' + new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }) + '。';
+  if (/天氣|下雨|溫度|帶傘|冷|熱/.test(t)) {
+    const w = weatherText();
+    if (!w) return '我還沒拿到天氣資料，要先設定氣象署的金鑰喔。';
+    const rainy = weather.cities.some(c => (c.periods[0] || {}).pop >= 50);
+    return w + '。' + (rainy ? '記得帶傘 ☔' : '看起來不太會下雨 🌤️');
+  }
   if (/新聞/.test(t)) return news.items && news.items[0] ? '最新一則：「' + news.items[0].title + '」（' + news.items[0].source + '）。右邊有完整列表喔！' : '新聞還在抓，等我一下。';
   if (/你好|嗨|hi|hello/i.test(t)) return '嗨嗨！我是豆豆，有任務就交給 Claude，我負責實況轉播 📺';
   return '嗶嗶！我現在是離線模式，只聽得懂「用量」「在忙什麼」「笑話」「新聞」「幾點」這些。設定 Gemini 金鑰之後我就能跟你自由聊天囉！';
@@ -219,6 +295,7 @@ async function chat(body) {
     s ? '目前 Claude 的工作狀態：' + s.action + '。' : '目前 Claude 沒有在工作。',
     u && u.fiveHour ? 'Claude 5 小時用量 ' + Math.round(u.fiveHour.pct) + '%。' : '',
     '現在時間：' + new Date().toLocaleString('zh-TW', { hour12: false }) + '。',
+    weatherText() ? '天氣：' + weatherText() + '。' : '',
   ].join('');
   try {
     const reply = await gemini(msgs, { maxTokens: 400,
@@ -256,6 +333,11 @@ const server = http.createServer(async (req, res) => {
       if (Date.now() - news.fetchedAt > HEADLINE_TTL || !news.summary || news.summary.date !== dayKey()) refreshNews(false);
       return send(res, 200, { ...news, loading: !!newsBusy });
     }
+    if (url === '/api/weather') {
+      if (Date.now() - weather.fetchedAt > WEATHER_TTL) await refreshWeather();
+      return send(res, 200, { ...weather, ok: !weather.error });
+    }
+    if (url === '/api/weather/refresh' && req.method === 'POST') { await refreshWeather(); return send(res, 200, weather); }
     if (url === '/api/news/refresh' && req.method === 'POST') { await refreshNews(true); return send(res, 200, news); }
     if (url === '/api/chat' && req.method === 'POST') return send(res, 200, await chat(await readBody(req)));
     if (url === '/' || url === '/index.html') {
