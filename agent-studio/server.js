@@ -26,10 +26,19 @@ function readSessions() {
   return out.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 }
 
+// 最後一次有頁面來抓狀態的時間：hook 用它判斷畫面是不是已經開著
+let lastViewAt = 0;
+// 背景分頁會被瀏覽器降速（最慢約一分鐘抓一次），所以寬鬆一點
+const VIEWING_MS = 90 * 1000;
+
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
-  if (url === '/api/ping') return res.end('ok');
+  if (url === '/api/ping') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ ok: true, viewing: Date.now() - lastViewAt < VIEWING_MS }));
+  }
   if (url === '/api/state') {
+    lastViewAt = Date.now();
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ now: Date.now(), sessions: readSessions() }));
   }

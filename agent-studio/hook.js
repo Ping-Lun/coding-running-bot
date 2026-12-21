@@ -21,7 +21,8 @@ process.stdin.on('end', async () => {
     const ev = JSON.parse(raw || '{}');
     handle(ev);
     if (ev.hook_event_name === 'SessionStart' || ev.hook_event_name === 'UserPromptSubmit') {
-      await ensureServer();
+      const st = await ensureServer();
+      if (ev.hook_event_name === 'UserPromptSubmit' && st && !st.viewing) openWindow();
     }
   } catch (e) {
     try { fs.appendFileSync(path.join(ROOT, 'hook-errors.log'), new Date().toISOString() + ' ' + (e.stack || e) + '\n'); } catch {}
@@ -148,15 +149,52 @@ function handle(ev) {
 }
 
 // ---------- 伺服器沒在跑就把它叫起來 ----------
+// 回傳 { viewing }（有沒有頁面正在看），伺服器起不來就回傳 null
 function ping() {
   return new Promise(res => {
-    const r = http.get({ host: '127.0.0.1', port: PORT, path: '/api/ping', timeout: 400 }, x => { x.resume(); res(x.statusCode === 200); });
-    r.on('error', () => res(false));
-    r.on('timeout', () => { r.destroy(); res(false); });
+    const r = http.get({ host: '127.0.0.1', port: PORT, path: '/api/ping', timeout: 400 }, x => {
+      let b = ''; x.on('data', d => (b += d));
+      x.on('end', () => { try { res(JSON.parse(b)); } catch { res(x.statusCode === 200 ? { ok: true, viewing: false } : null); } });
+    });
+    r.on('error', () => res(null));
+    r.on('timeout', () => { r.destroy(); res(null); });
   });
 }
 async function ensureServer() {
-  if (await ping()) return;
+  const st = await ping();
+  if (st) return st;
   const child = spawn(process.execPath, [path.join(__dirname, 'server.js')], { detached: true, stdio: 'ignore', windowsHide: true });
   child.unref();
+  for (let i = 0; i < 10; i++) {           // 最多等 2 秒讓它起來
+    await new Promise(r => setTimeout(r, 200));
+    const s = await ping();
+    if (s) return s;
+  }
+  return null;
+}
+
+// ---------- 送出任務時，畫面沒開就自動打開 ----------
+// 設定檔 ~/.claude/agent-studio/config.json（可不建）：
+//   { "autoOpen": true, "openWith": "app" }   openWith: "app" = Edge 獨立小視窗，"browser" = 預設瀏覽器分頁
+function config() {
+  try { return { autoOpen: true, openWith: 'app', ...JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8')) }; }
+  catch { return { autoOpen: true, openWith: 'app' }; }
+}
+function openWindow() {
+  const cfg = config();
+  if (!cfg.autoOpen) return;
+  // 兩個任務連續送出時，頁面還來不及回報，避免一次開兩個
+  const mark = path.join(ROOT, 'last-open.txt');
+  try { if (Date.now() - Number(fs.readFileSync(mark, 'utf8')) < 30000) return; } catch {}
+  try { fs.mkdirSync(ROOT, { recursive: true }); fs.writeFileSync(mark, String(Date.now())); } catch {}
+  const url = 'http://localhost:' + PORT;
+  const opt = { detached: true, stdio: 'ignore', windowsHide: true };
+  if (process.platform === 'win32') {
+    const what = cfg.openWith === 'browser' ? url : 'msedge --app=' + url + ' --window-size=1180,820';
+    spawn('cmd.exe', ['/d', '/s', '/c', 'start "" ' + what], { ...opt, windowsVerbatimArguments: true }).unref();
+  } else if (process.platform === 'darwin') {
+    spawn('open', [url], opt).unref();
+  } else {
+    spawn('xdg-open', [url], opt).unref();
+  }
 }

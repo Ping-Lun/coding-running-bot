@@ -4,9 +4,16 @@
 
 ## 怎麼看
 
-打開瀏覽器到 <http://localhost:7777>。
+什麼都不用做：在 Claude Code 送出任務時，伺服器會自動啟動，畫面也會自動跳出來（Edge 的獨立小視窗）。畫面已經開著就不會再開一個。
 
-- 你在 Claude Code 送出任務時，伺服器會自動啟動，不用手動開。
+- 也可以自己打開 <http://localhost:7777>。
+- 想改成用預設瀏覽器的分頁開，或關掉自動開啟，建立 `~/.claude/agent-studio/config.json`：
+
+  ```json
+  { "autoOpen": true, "openWith": "browser" }
+  ```
+
+  `openWith` 可以是 `"app"`（Edge 小視窗，預設）或 `"browser"`；`autoOpen` 設成 `false` 就不會自動開。
 - 想手動啟動：`node server.js`
 - 想看所有動畫輪播一遍：<http://localhost:7777/?demo>
 - 同時開好幾個 Claude 工作階段時，上方會出現分頁可以切換。
