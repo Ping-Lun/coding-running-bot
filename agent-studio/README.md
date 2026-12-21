@@ -18,15 +18,29 @@
 - 想看所有動畫輪播一遍：<http://localhost:7777/?demo>
 - 同時開好幾個 Claude 工作階段時，上方會出現分頁可以切換。
 
+## 頁面上有什麼
+
+- **機器人豆豆**：點它會跳一下、冒愛心、說一句話；眼睛會跟著滑鼠。
+- **跟豆豆聊天**：沒設定金鑰時是「離線模式」，聽得懂用量、在忙什麼、笑話、新聞、幾點。想自由聊天，在 `~/.claude/agent-studio/config.json` 加上你自己的 Gemini 金鑰：
+
+  ```json
+  { "geminiApiKey": "你的金鑰", "geminiModel": "gemini-2.5-flash" }
+  ```
+
+  聊天內容、目前動作和用量會送到 Google 的 Gemini 產生回覆。
+- **Claude 用量**：5 小時與 7 天額度的百分比和重置時間。資料來自 Claude Code 的狀態列（`statusline.js`），要在終端機用 Claude Code 跑過一次才會出現。桌面 App 的 Code 分頁不一定會執行狀態列。
+- **今日重大新聞**：每小時從 Google 新聞焦點、中央社（政治、國際）、BBC 中文抓頭條，每則都附出處、發布時間和原文連結。有 Gemini 金鑰時，每天產生一次 AI 重點摘要（只根據頭條內容）；沒有金鑰就列出 Google 新聞焦點的前 5 則。
+
 ## 運作方式
 
 1. `hook.js`：註冊在 `~/.claude/settings.json` 的 hooks（SessionStart、UserPromptSubmit、PreToolUse、PostToolUse、Notification、Stop、SubagentStop、SessionEnd）。每個事件把狀態寫到 `~/.claude/agent-studio/sessions/<session_id>.json`。Claude 的任務清單（update_plan／TodoWrite）會被讀出來當成進度條。
-2. `server.js`：只聽 `127.0.0.1:7777`，提供網頁和 `/api/state`。資料不會離開這台電腦。超過 24 小時沒動的工作階段會自動清掉。
-3. `public/index.html`：每 0.7 秒抓一次狀態，切換機器人動畫。超過 3 分鐘沒新動作會提示「可能在跑長指令、想很久，或在等額度恢復」。
+2. `server.js`：只聽 `127.0.0.1:7777`，提供網頁、`/api/state`、`/api/usage`、`/api/news`、`/api/chat`。工作狀態只存在這台電腦；新聞會連到上面幾個新聞來源，聊天和 AI 摘要只有在你設定 Gemini 金鑰後才會連到 Google。超過 24 小時沒動的工作階段會自動清掉。
+3. `statusline.js`：Claude Code 的狀態列指令，把用量存到 `~/.claude/agent-studio/usage.json`，並在終端機底部顯示一行用量。
+4. `public/index.html`：每 0.7 秒抓一次狀態，切換機器人動畫。超過 3 分鐘沒新動作會提示「可能在跑長指令、想很久，或在等額度恢復」。
 
 ## 移除
 
-把 `~/.claude/settings.json` 裡指向 `agent-studio/hook.js` 的 hooks 刪掉即可。安裝前的設定備份在 `~/.claude/settings.json.bak-agent-studio`。
+把 `~/.claude/settings.json` 裡指向 `agent-studio/hook.js` 的 hooks 和 `statusLine` 刪掉即可。安裝前的設定備份在 `~/.claude/settings.json.bak-agent-studio`。
 
 ## 之後可以加
 

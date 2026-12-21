@@ -18,6 +18,7 @@ process.stdin.setEncoding('utf8');
 process.stdin.on('data', d => (raw += d));
 process.stdin.on('end', async () => {
   try {
+    if (process.env.AGENT_STUDIO_SKIP) process.exit(0);   // 不想被追蹤的 Claude 執行（例如腳本裡的 claude -p）
     const ev = JSON.parse(raw || '{}');
     handle(ev);
     if (ev.hook_event_name === 'SessionStart' || ev.hook_event_name === 'UserPromptSubmit') {
@@ -110,6 +111,12 @@ function handle(ev) {
       log(s, 'idle', '開啟新的工作階段');
       break;
     case 'UserPromptSubmit':
+      // 子代理回報、背景通知等系統訊息也會走這個事件：只記一筆，不當成新任務
+      if (/^\s*</.test(String(ev.prompt || ''))) {
+        s.phase = 'thinking'; s.action = '讀取系統／小幫手的回報';
+        log(s, 'thinking', s.action);
+        break;
+      }
       s.task = short(ev.prompt, 140);
       s.taskStartedAt = now; s.tools = 0; s.files = []; s.plan = []; s.intro = '';
       s.phase = 'thinking'; s.action = '讀懂你的需求、想做法';

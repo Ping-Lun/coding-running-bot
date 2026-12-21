@@ -21,8 +21,74 @@ header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:
 .tab{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;white-space:nowrap}
 .tab.on{color:var(--ink);border-color:var(--accent);background:var(--panel2)}
 .tab b{width:8px;height:8px;border-radius:50%;display:inline-block}
-main{flex:1;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:20px;padding:20px 22px;min-height:0}
-@media (max-width:900px){main{grid-template-columns:1fr}}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(300px,1fr) minmax(300px,1fr);gap:18px;padding:18px 22px;min-height:0}
+.col{display:flex;flex-direction:column;gap:16px;min-height:0;min-width:0}
+@media (max-width:1400px){main{grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr);align-items:start} .col1{grid-row:span 2} .col2,.col3{grid-column:2}}
+@media (max-width:900px){main{grid-template-columns:1fr} .col1{grid-row:auto} .col2,.col3{grid-column:auto}}
+.clock{margin-left:auto;text-align:right;line-height:1.2;white-space:nowrap}
+.clock b{font-size:18px;font-variant-numeric:tabular-nums;display:block}
+.clock span{font-size:12px;color:var(--muted)}
+.card h3{display:flex;align-items:center;gap:8px}
+.card h3 .more{margin-left:auto;font-weight:400}
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn:disabled{opacity:.5;cursor:default}
+.ghost{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit;font-size:12px;padding:2px 4px}
+.ghost:hover{color:var(--ink)}
+
+/* 用量 */
+.usage{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ring{display:flex;gap:12px;align-items:center;background:var(--panel2);border-radius:14px;padding:12px}
+.ring svg{width:58px;height:58px;flex:none;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:7}
+.ring .track{stroke:#ffffff14}
+.ring .val{stroke:#4ade80;stroke-linecap:round;transition:stroke-dashoffset .8s,stroke .4s}
+.ring b{font-size:22px;font-variant-numeric:tabular-nums;display:block}
+.ring span{font-size:12px;color:var(--muted);display:block;line-height:1.4}
+.note{font-size:12px;color:var(--faint);margin-top:10px;line-height:1.5}
+
+/* 新聞 */
+.newscard{flex:1;min-height:260px;display:flex;flex-direction:column}
+.newsbody{overflow-y:auto;flex:1;padding-right:4px}
+.pts{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:12px;counter-reset:n}
+.pts li{counter-increment:n;display:grid;grid-template-columns:24px 1fr;gap:8px}
+.pts li::before{content:counter(n);width:22px;height:22px;border-radius:50%;background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent);display:grid;place-items:center;font-size:12px;font-weight:700}
+.pts b{font-size:14px;display:block;line-height:1.45}
+.pts p{margin:3px 0 4px;font-size:13px;color:var(--muted);line-height:1.5}
+.src{font-size:12px;color:var(--faint);display:block;line-height:1.6}
+.src a,.heads a{color:#93c5fd;text-decoration:none}
+.src a:hover,.heads a:hover{text-decoration:underline}
+.sub{font-size:12px;color:var(--muted);margin:4px 0 8px;font-weight:600}
+.heads{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.heads li{padding:7px 0;border-bottom:1px dashed #ffffff0d;font-size:13px;line-height:1.45}
+.heads .src{margin-top:2px}
+.credit{font-size:11px;color:var(--faint);margin-top:8px}
+
+/* 聊天 */
+.chat{display:flex;flex-direction:column;min-height:230px;flex:1}
+.msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:2px 2px 10px;max-height:300px}
+.msg{max-width:85%;padding:8px 12px;border-radius:14px;font-size:14px;line-height:1.5;word-break:break-word;animation:slidein .25s ease-out}
+.msg.bot{background:var(--panel2);align-self:flex-start;border-bottom-left-radius:4px}
+.msg.me{background:color-mix(in srgb,var(--accent) 30%,#1d2238);align-self:flex-end;border-bottom-right-radius:4px}
+.msg.typing{color:var(--muted)}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px}
+.quick button{border:1px solid var(--line);background:none;color:var(--muted);border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
+.quick button:hover{color:var(--ink);border-color:var(--accent)}
+.send{display:flex;gap:8px}
+.send input{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:12px;color:var(--ink);font:inherit;font-size:14px;padding:9px 12px;outline:none}
+.send input:focus{border-color:var(--accent)}
+
+/* 機器人說話泡泡與互動 */
+.say{position:absolute;left:50%;top:18px;transform:translate(-50%,-8px);max-width:72%;background:#eef1fa;color:#141830;padding:10px 16px;border-radius:16px;font-size:15px;line-height:1.5;box-shadow:0 8px 24px #0006;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:2}
+.say.show{opacity:1;transform:translate(-50%,0)}
+.say::after{content:"";position:absolute;left:38%;bottom:-8px;border:9px solid transparent;border-bottom:0;border-top-color:#eef1fa}
+#bot{cursor:pointer}
+#bot.poke{animation:poke .6s cubic-bezier(.3,1.6,.5,1)!important}
+@keyframes poke{0%{transform:translateY(0) rotate(0)}30%{transform:translateY(-22px) rotate(-6deg)}60%{transform:translateY(0) rotate(5deg)}100%{transform:none}}
+.heart{animation:heart 1.4s ease-out forwards}
+@keyframes heart{0%{opacity:0;transform:translateY(0) scale(.5)}20%{opacity:1;transform:translateY(-10px) scale(1)}100%{opacity:0;transform:translateY(-90px) scale(1.2)}}
+.hint{position:absolute;right:16px;top:14px;font-size:12px;color:var(--faint)}
+.col1 .stage{flex:none;height:min(520px,58vh)}
 .stage{background:radial-gradient(120% 90% at 50% 0%, #20264a 0%, #141830 60%, #10132a 100%);border:1px solid var(--line);border-radius:22px;position:relative;overflow:hidden;display:flex;flex-direction:column;min-height:420px}
 .stage svg{width:100%;flex:1;display:block;min-height:0}
 .stage .caption{position:relative;z-index:1}
@@ -181,10 +247,14 @@ svg .accent-s{stroke:var(--accent);transition:stroke .4s}
 <header>
   <div class="brand"><i id="conn"></i>Agent Studio</div>
   <nav class="tabs" id="tabs"></nav>
+  <div class="clock"><b id="clock">--:--</b><span id="date"></span></div>
 </header>
 <main>
+  <div class="col col1">
   <section class="stage">
     <div class="stale" id="stale"></div>
+    <div class="say" id="say"></div>
+    <div class="hint">點我一下 👆</div>
     <svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMax meet" style="overflow:visible" role="img" aria-label="機器人目前的工作狀態">
       <!-- 牆上的窗與地板 -->
       <rect x="40" y="40" width="110" height="80" rx="10" fill="#1a2044" stroke="#2c3462" stroke-width="3"/>
@@ -219,9 +289,9 @@ svg .accent-s{stroke:var(--accent);transition:stroke .4s}
           <rect x="200" y="100" width="100" height="76" rx="22" fill="#eef1fa"/>
           <rect x="193" y="124" width="10" height="26" rx="5" fill="#aab4d4"/><rect x="297" y="124" width="10" height="26" rx="5" fill="#aab4d4"/>
           <rect x="212" y="112" width="76" height="52" rx="15" fill="#1b2140"/>
-          <g class="eyes-open"><g class="pupils">
+          <g class="eyes-open"><g id="look"><g class="pupils">
             <rect x="228" y="126" width="12" height="18" rx="6" class="accent"/>
-            <rect x="260" y="126" width="12" height="18" rx="6" class="accent"/></g></g>
+            <rect x="260" y="126" width="12" height="18" rx="6" class="accent"/></g></g></g>
           <g class="eyes-closed" stroke-width="4" stroke-linecap="round" fill="none">
             <path d="M226 138 q8 5 16 0" class="accent-s"/><path d="M258 138 q8 5 16 0" class="accent-s"/></g>
           <g class="eyes-happy" stroke-width="4" stroke-linecap="round" fill="none">
@@ -343,6 +413,7 @@ svg .accent-s{stroke:var(--accent);transition:stroke .4s}
         <text class="z z2" x="310" y="90" font-size="24">z</text>
         <text class="z z3" x="320" y="80" font-size="30">Z</text>
       </g>
+      <g id="hearts"></g>
     </svg>
     <div class="caption">
       <span class="badge" id="badge">待命</span>
@@ -351,7 +422,20 @@ svg .accent-s{stroke:var(--accent);transition:stroke .4s}
     </div>
   </section>
 
-  <aside class="side">
+  <div class="card chat">
+    <h3>跟豆豆聊天 <span class="more" id="chatMode"></span></h3>
+    <div class="msgs" id="msgs"></div>
+    <div class="quick">
+      <button data-q="你現在在忙什麼？">在忙什麼？</button>
+      <button data-q="我的 Claude 用量還剩多少？">用量還剩多少？</button>
+      <button data-q="講個笑話">講個笑話</button>
+      <button data-q="我好累，鼓勵我一下">鼓勵我一下</button>
+    </div>
+    <form class="send" id="sendForm"><input id="chatIn" maxlength="500" placeholder="跟豆豆說點什麼…" autocomplete="off"><button class="btn" id="sendBtn">送出</button></form>
+  </div>
+  </div>
+
+  <aside class="col col2">
     <div class="card">
       <h3>目前任務</h3>
       <div class="task" id="task">還沒有任務。在 Claude Code 丟一個任務給我，這裡就會動起來。</div>
@@ -371,6 +455,29 @@ svg .accent-s{stroke:var(--accent);transition:stroke .4s}
     <div class="card logcard">
       <h3>動作紀錄</h3>
       <ul class="log" id="log"></ul>
+    </div>
+  </aside>
+
+  <aside class="col col3">
+    <div class="card">
+      <h3>Claude 用量 <span class="more note" id="usageAge" style="margin:0"></span></h3>
+      <div class="usage">
+        <div class="ring"><svg viewBox="0 0 60 60"><circle class="track" cx="30" cy="30" r="25"/><circle class="val" id="r5" cx="30" cy="30" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg>
+          <div><b id="u5">–</b><span>5 小時額度</span><span id="u5r">　</span></div></div>
+        <div class="ring"><svg viewBox="0 0 60 60"><circle class="track" cx="30" cy="30" r="25"/><circle class="val" id="r7" cx="30" cy="30" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg>
+          <div><b id="u7">–</b><span>7 天額度</span><span id="u7r">　</span></div></div>
+      </div>
+      <div class="note" id="usageNote"></div>
+    </div>
+    <div class="card newscard">
+      <h3>今日重大新聞 <span class="more"><button class="ghost" id="newsRefresh">重新整理</button></span></h3>
+      <div class="newsbody">
+        <div class="sub" id="ptsTitle">重點</div>
+        <ul class="pts" id="pts"><li class="empty" style="display:block">新聞載入中…</li></ul>
+        <div class="sub">最新頭條</div>
+        <ul class="heads" id="heads"></ul>
+      </div>
+      <div class="credit" id="newsCredit"></div>
     </div>
   </aside>
 </main>
@@ -468,6 +575,121 @@ async function poll(){
   } catch { $('conn').classList.add('off'); }
 }
 if (new URLSearchParams(location.search).has('demo')) demo(); else { poll(); setInterval(poll, 700); }
+
+// ===== 時鐘 =====
+function clock(){ const d = new Date();
+  $('clock').textContent = d.toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
+  $('date').textContent = d.toLocaleDateString('zh-TW', {year:'numeric', month:'long', day:'numeric', weekday:'long'}); }
+clock(); setInterval(clock, 1000);
+
+const hm = t => new Date(t).toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit', hour12:false});
+const dt = t => { const d = new Date(t), today = new Date();
+  const same = d.toDateString() === today.toDateString();
+  return (same ? '今天 ' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + hm(t); };
+const left = ms => { if (ms <= 0) return '即將'; const m = Math.round(ms / 60000); if (m < 60) return m + ' 分後';
+  const h = Math.floor(m / 60); if (h < 48) return h + ' 小時 ' + (m % 60) + ' 分後'; return Math.round(h / 24) + ' 天後'; };
+
+// ===== 用量 =====
+let usage = null;
+function ringColor(p){ return p >= 90 ? '#f87171' : p >= 70 ? '#fbbf24' : '#4ade80'; }
+function drawUsage(){
+  const u = usage && usage.usage;
+  const set = (k, ring, val, rs) => {
+    const w = u && u[k];
+    if (!w) { $(val).textContent = '–'; $(rs).textContent = '還沒有資料'; $(ring).style.strokeDashoffset = 157; $(ring).style.stroke = 'transparent'; return; }
+    const p = Math.max(0, Math.min(100, w.pct));
+    $(val).textContent = Math.round(p) + '%';
+    $(ring).style.strokeDashoffset = 157 * (1 - p / 100); $(ring).style.stroke = ringColor(p);
+    $(rs).textContent = w.resetsAt ? dt(w.resetsAt) + ' 重置（' + left(w.resetsAt - Date.now()) + '）' : (w.reset ? '已重置' : '');
+  };
+  set('fiveHour', 'r5', 'u5', 'u5r'); set('sevenDay', 'r7', 'u7', 'u7r');
+  $('usageAge').textContent = u ? '更新於 ' + dt(u.updatedAt) : '';
+  $('usageNote').textContent = u ? '數字來自 Claude Code 狀態列，你在終端機用 Claude Code 時會自動更新。'
+    : '還沒拿到用量。在終端機開 Claude Code 對話一次，這裡就會出現 5 小時與 7 天額度和重置時間。';
+}
+async function pollUsage(){ try { usage = await (await fetch('/api/usage', {cache:'no-store'})).json(); $('chatMode').textContent = usage.ai ? 'AI 模式' : '離線模式'; } catch {} drawUsage(); }
+pollUsage(); setInterval(pollUsage, 15000); setInterval(drawUsage, 30000);
+
+// ===== 新聞 =====
+const safeLink = (a, url) => { if (/^https:\/\//.test(url)) { a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; } };
+function srcLine(r, withTitle){
+  const s = document.createElement('span'); s.className = 'src';
+  if (withTitle) { const a = document.createElement('a'); safeLink(a, r.link); a.textContent = r.title; s.append(a, document.createTextNode('　')); }
+  s.append(document.createTextNode('出處：' + (r.source || '未知') + (r.time ? '｜' + dt(r.time) : '')));
+  if (!withTitle) { s.append(document.createTextNode('｜')); const a = document.createElement('a'); safeLink(a, r.link); a.textContent = '看原文 ↗'; s.append(a); }
+  return s;
+}
+function drawNews(n){
+  const pts = $('pts'); pts.textContent = '';
+  const sm = n.summary;
+  $('ptsTitle').textContent = sm && sm.kind === 'ai' ? '今日重點（AI 摘要，' + dt(sm.generatedAt) + ' 產生）' : '今日焦點';
+  if (!sm || !sm.points || !sm.points.length) { const li = document.createElement('li'); li.className = 'empty'; li.style.display = 'block';
+    li.textContent = n.error || (n.loading ? '新聞載入中…' : '還沒有新聞'); pts.append(li); }
+  else sm.points.forEach(p => { const li = document.createElement('li'); const d = document.createElement('div');
+    const b = document.createElement('b'); b.textContent = p.headline; d.append(b);
+    if (p.summary) { const q = document.createElement('p'); q.textContent = p.summary; d.append(q); }
+    p.refs.forEach(r => d.append(srcLine(r, sm.kind === 'ai')));
+    li.append(d); pts.append(li); });
+  const hs = $('heads'); hs.textContent = '';
+  (n.items || []).slice(0, 20).forEach(i => { const li = document.createElement('li'); const a = document.createElement('a');
+    safeLink(a, i.link); a.textContent = i.title; li.append(a, srcLine({source: i.source, time: i.time}, true));
+    li.lastChild.textContent = '出處：' + i.source + (i.time ? '｜' + dt(i.time) : ''); hs.append(li); });
+  $('newsCredit').textContent = (n.fetchedAt ? '頭條更新於 ' + dt(n.fetchedAt) + '　' : '') + '來源：Google 新聞焦點、中央社、BBC 中文' + (n.summaryError ? '　（' + n.summaryError + '）' : '');
+}
+async function pollNews(){ try { const n = await (await fetch('/api/news', {cache:'no-store'})).json(); drawNews(n); if (n.loading) setTimeout(pollNews, 4000); } catch {} }
+$('newsRefresh').onclick = async () => { const b = $('newsRefresh'); b.disabled = true; b.textContent = '更新中…';
+  try { drawNews(await (await fetch('/api/news/refresh', {method:'POST'})).json()); } catch {} b.disabled = false; b.textContent = '重新整理'; };
+pollNews(); setInterval(pollNews, 10 * 60 * 1000);
+
+// ===== 機器人說話 =====
+let sayTimer;
+function say(text, ms = 7000){ const el = $('say'); el.textContent = text; el.classList.add('show');
+  clearTimeout(sayTimer); sayTimer = setTimeout(() => el.classList.remove('show'), ms); }
+
+// ===== 聊天 =====
+const chatHist = [];
+function addMsg(role, text){ const d = document.createElement('div'); d.className = 'msg ' + role; d.textContent = text;
+  $('msgs').append(d); $('msgs').scrollTop = 1e9; return d; }
+async function sendChat(text){
+  text = String(text || '').trim(); if (!text) return;
+  addMsg('me', text); chatHist.push({role:'me', text}); $('chatIn').value = '';
+  const t = addMsg('bot typing', '豆豆想一下…'); $('sendBtn').disabled = true;
+  try {
+    const r = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({messages: chatHist.slice(-12)})});
+    const j = await r.json(); const reply = j.reply || ('出錯了：' + (j.error || r.status));
+    t.className = 'msg bot'; t.textContent = reply; chatHist.push({role:'bot', text: reply}); say(reply); poke();
+  } catch { t.className = 'msg bot'; t.textContent = '連不到伺服器耶…'; }
+  $('sendBtn').disabled = false; $('msgs').scrollTop = 1e9;
+}
+$('sendForm').onsubmit = e => { e.preventDefault(); sendChat($('chatIn').value); };
+document.querySelectorAll('.quick button').forEach(b => b.onclick = () => sendChat(b.dataset.q));
+addMsg('bot', '嗨！我是豆豆 🤖 Claude 在工作時我會實況轉播，你也可以跟我聊天。');
+
+// ===== 點機器人 =====
+const POKES = {
+  idle: ['唔…我在充電啦 😴', '有任務嗎？丟給 Claude 吧！', 'Zzz…啊！我醒著！'],
+  thinking: ['噓～我在想事情 🤔', '快想到了快想到了…'], reading: ['這份檔案好長喔 📖', '別吵，我在讀重點！'],
+  editing: ['手指打到快冒煙了 ⌨️', '寫程式中，請勿打擾～'], running: ['指令跑跑跑 🏃', '祈禱這次測試會過 🙏'],
+  searching: ['找到了嗎…還沒 🔍'], web: ['我在網路上衝浪 🏄'], planning: ['先想清楚步驟再動手！📋'],
+  waiting: ['快回去看 Claude，它在等你確認！'], done: ['完成啦！給我按個讚 👍', '耶～又搞定一件事 🎉'],
+};
+function poke(){ const b = $('bot'); b.classList.remove('poke'); void b.getBoundingClientRect(); b.classList.add('poke');
+  setTimeout(() => b.classList.remove('poke'), 650); }
+function hearts(){ const g = $('hearts');
+  for (let i = 0; i < 3; i++) { const h = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    h.setAttribute('x', 225 + Math.random() * 50); h.setAttribute('y', 110); h.setAttribute('font-size', 18 + Math.random() * 10);
+    h.setAttribute('class', 'heart'); h.style.animationDelay = (i * .15) + 's'; h.textContent = '❤'; h.setAttribute('fill', '#f472b6');
+    g.append(h); setTimeout(() => h.remove(), 1800); } }
+$('bot').addEventListener('click', () => { const ph = document.body.dataset.phase; const list = POKES[ph] || POKES.idle;
+  poke(); hearts(); say(list[Math.floor(Math.random() * list.length)], 3500); });
+
+// ===== 眼睛跟著滑鼠 =====
+const svgEl = document.querySelector('.stage svg');
+svgEl.addEventListener('mousemove', e => { const r = svgEl.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * 640 - 250, y = (e.clientY - r.top) / r.height * 400 - 135;
+  const d = Math.hypot(x, y) || 1, k = Math.min(1, d / 200);
+  $('look').setAttribute('transform', 'translate(' + (x / d * 5 * k).toFixed(1) + ',' + (y / d * 4 * k).toFixed(1) + ')'); });
+svgEl.addEventListener('mouseleave', () => $('look').setAttribute('transform', ''));
 setInterval(tick, 1000);
 
 // ?demo：不接 Claude，自己輪播所有動作，方便看效果

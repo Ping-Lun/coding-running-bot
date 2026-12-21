@@ -1,15 +1,49 @@
 #!/usr/bin/env node
-// Agent Studio 本機伺服器：只聽 127.0.0.1，提供動畫頁面和 /api/state。
+// Agent Studio 本機伺服器：只聽 127.0.0.1。
+//   GET  /api/state        各工作階段的即時狀態（hook.js 寫的）
+//   GET  /api/usage        Claude 用量與重置時間（statusline.js 寫的）
+//   GET  /api/news         今日新聞頭條與重點（含出處、時間、連結）
+//   POST /api/news/refresh 立刻重抓新聞
+//   POST /api/chat         跟機器人聊天
+// 聊天和 AI 重點摘要要用 Gemini：請自己在 ~/.claude/agent-studio/config.json 放 "geminiApiKey"，
+// 或設環境變數 AGENT_STUDIO_GEMINI_KEY。沒有金鑰也能用：聊天改成內建回覆，新聞顯示頭條。
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
 const PORT = Number(process.env.AGENT_STUDIO_PORT || 7777);
-const DIR = path.join(os.homedir(), '.claude', 'agent-studio', 'sessions');
+const ROOT = path.join(os.homedir(), '.claude', 'agent-studio');
+const DIR = path.join(ROOT, 'sessions');
 const PAGE = path.join(__dirname, 'public', 'index.html');
 const KEEP_MS = 24 * 3600 * 1000;
 
+// ---------- 設定 ----------
+function config() {
+  try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8')); } catch { return {}; }
+}
+const geminiKey = () => process.env.AGENT_STUDIO_GEMINI_KEY || config().geminiApiKey || '';
+const geminiModel = () => config().geminiModel || 'gemini-2.5-flash';
+
+async function gemini(contents, { system, json = false, maxTokens = 600 } = {}) {
+  const key = geminiKey();
+  if (!key) throw new Error('no-key');
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + geminiModel() + ':generateContent', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({
+      contents,
+      systemInstruction: system ? { parts: [{ text: system }] } : undefined,
+      generationConfig: { maxOutputTokens: maxTokens, temperature: json ? 0.3 : 0.9, ...(json ? { responseMimeType: 'application/json' } : {}) },
+    }),
+    signal: AbortSignal.timeout(30000),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error('gemini ' + r.status + ': ' + ((j.error && j.error.message) || '').slice(0, 160));
+  return ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('').trim();
+}
+
+// ---------- 工作階段與用量 ----------
 function readSessions() {
   let files = [];
   try { files = fs.readdirSync(DIR).filter(f => f.endsWith('.json')); } catch { return []; }
@@ -26,31 +60,196 @@ function readSessions() {
   return out.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 }
 
-// 最後一次有頁面來抓狀態的時間：hook 用它判斷畫面是不是已經開著
-let lastViewAt = 0;
-// 背景分頁會被瀏覽器降速（最慢約一分鐘抓一次），所以寬鬆一點
-const VIEWING_MS = 90 * 1000;
+function readUsage() {
+  try {
+    const u = JSON.parse(fs.readFileSync(path.join(ROOT, 'usage.json'), 'utf8'));
+    const now = Date.now();
+    // 重置時間已經過了，那個區間就歸零了
+    for (const k of ['fiveHour', 'sevenDay']) if (u[k] && u[k].resetsAt && u[k].resetsAt < now) u[k] = { pct: 0, resetsAt: null, reset: true };
+    return u;
+  } catch { return null; }
+}
 
-const server = http.createServer((req, res) => {
+// ---------- 新聞 ----------
+const FEEDS = [
+  { url: 'https://news.google.com/rss?hl=zh-TW&gl=TW&ceid=TW:zh-Hant', source: null, via: 'Google 新聞焦點', take: 15 },
+  { url: 'https://feeds.feedburner.com/rsscna/politics', source: '中央社', via: '中央社', take: 8 },
+  { url: 'https://feeds.feedburner.com/rsscna/intworld', source: '中央社', via: '中央社', take: 8 },
+  { url: 'https://feeds.bbci.co.uk/zhongwen/trad/rss.xml', source: 'BBC 中文', via: 'BBC 中文', take: 8 },
+];
+const NEWS_FILE = path.join(ROOT, 'news.json');
+const HEADLINE_TTL = 60 * 60 * 1000;
+let news = (() => { try { return JSON.parse(fs.readFileSync(NEWS_FILE, 'utf8')); } catch { return { items: [], fetchedAt: 0, summary: null }; } })();
+let newsBusy = null;
+
+const decode = s => String(s || '')
+  .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+  .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&');
+const strip = s => decode(s).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+const tag = (xml, t) => { const m = xml.match(new RegExp('<' + t + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + t + '>')); return m ? m[1] : ''; };
+
+async function fetchFeed(f) {
+  const r = await fetch(f.url, { headers: { 'User-Agent': 'Mozilla/5.0 AgentStudio' }, signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error(f.url + ' ' + r.status);
+  const xml = await r.text();
+  const items = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const it = m[1];
+    let title = strip(tag(it, 'title'));
+    const source = f.source || strip(tag(it, 'source')) || 'Google 新聞';
+    if (!f.source && title.endsWith(' - ' + source)) title = title.slice(0, -(source.length + 3));
+    const link = strip(tag(it, 'link'));
+    const time = Date.parse(strip(tag(it, 'pubDate'))) || null;
+    const desc = f.source ? strip(tag(it, 'description')).slice(0, 160) : '';
+    if (title && /^https:\/\//.test(link)) items.push({ title, link, source, time, desc, via: f.via });
+    if (items.length >= f.take) break;
+  }
+  return items;
+}
+
+const dayKey = (t = Date.now()) => new Date(t).toLocaleDateString('sv-SE');   // 本地日期 YYYY-MM-DD
+
+async function refreshNews(force) {
+  if (newsBusy) return newsBusy;
+  newsBusy = (async () => {
+    const results = await Promise.allSettled(FEEDS.map(fetchFeed));
+    const seen = new Set(); const all = [];
+    results.forEach(r => r.status === 'fulfilled' && r.value.forEach(i => {
+      const k = i.title.replace(/\s/g, '').slice(0, 18);
+      if (!seen.has(k)) { seen.add(k); all.push(i); }
+    }));
+    const cutoff = Date.now() - 36 * 3600 * 1000;
+    const items = all.filter(i => !i.time || i.time > cutoff).sort((a, b) => (b.time || 0) - (a.time || 0)).slice(0, 36)
+      .map((i, n) => ({ id: n + 1, ...i }));
+    if (items.length) { news.items = items; news.fetchedAt = Date.now(); news.error = null; }
+    else news.error = '新聞來源暫時抓不到';
+
+    if (items.length && (force || !news.summary || news.summary.date !== dayKey() || news.summary.kind !== (geminiKey() ? 'ai' : 'top'))) {
+      try { news.summary = await summarize(items); news.summaryError = null; }
+      catch (e) { news.summary = topStories(items); news.summaryError = '重點摘要暫時產生失敗，先列出焦點頭條'; }
+    }
+    try { fs.mkdirSync(ROOT, { recursive: true }); fs.writeFileSync(NEWS_FILE, JSON.stringify(news)); } catch {}
+  })().finally(() => { newsBusy = null; });
+  return newsBusy;
+}
+
+const ref = i => ({ title: i.title, link: i.link, source: i.source, time: i.time });
+
+// 沒有 AI 時：Google 新聞「焦點」本身就是編輯挑過的重大新聞，取前 5 則
+function topStories(items) {
+  const top = items.filter(i => i.via === 'Google 新聞焦點').slice(0, 5);
+  const pick = top.length ? top : items.slice(0, 5);
+  return { kind: 'top', date: dayKey(), generatedAt: Date.now(),
+    points: pick.map(i => ({ headline: i.title, summary: i.desc || '', refs: [ref(i)] })) };
+}
+
+async function summarize(items) {
+  if (!geminiKey()) return topStories(items);
+  const list = items.slice(0, 30).map(i => '[' + i.id + '] ' + i.title + '（' + i.source + '，' + new Date(i.time).toLocaleString('zh-TW', { hour12: false }) + '）' + (i.desc ? '：' + i.desc : '')).join('\n');
+  const text = await gemini([{ role: 'user', parts: [{ text: '以下是今天的新聞頭條：\n' + list }] }], {
+    json: true, maxTokens: 2000,
+    system: '你是新聞編輯。從清單中挑出今天最重大的 5 則事件（同一事件的多則合併），用台灣繁體中文寫重點摘要。只根據清單內容，不要補充清單沒有的事實。' +
+      '輸出 JSON 陣列，每項 {"headline":"15 字內標題","summary":"1 到 2 句說明","ids":[相關新聞編號]}，依重要性排序。',
+  });
+  const arr = JSON.parse(text);
+  const byId = new Map(items.map(i => [i.id, i]));
+  const points = (Array.isArray(arr) ? arr : []).slice(0, 5).map(p => ({
+    headline: String(p.headline || '').slice(0, 40),
+    summary: String(p.summary || '').slice(0, 200),
+    refs: (Array.isArray(p.ids) ? p.ids : []).map(id => byId.get(Number(id))).filter(Boolean).slice(0, 3).map(ref),
+  })).filter(p => p.headline && p.refs.length);
+  if (!points.length) throw new Error('empty summary');
+  return { kind: 'ai', date: dayKey(), generatedAt: Date.now(), model: geminiModel(), points };
+}
+
+// ---------- 聊天 ----------
+const JOKES = [
+  '為什麼程式設計師分不清萬聖節和聖誕節？因為 Oct 31 = Dec 25 🎃',
+  '我問 Bug 為什麼一直出現，它說：「因為你一直叫我出來啊。」',
+  '機器人最喜歡的音樂是什麼？重金屬 🤘',
+  '世界上有 10 種人：懂二進位的，和不懂的。',
+];
+function offlineReply(text) {
+  const s = readSessions()[0];
+  const u = readUsage();
+  const t = String(text);
+  if (/用量|額度|limit|重置/i.test(t)) {
+    if (!u || !u.fiveHour) return '我還沒拿到用量資料耶，要在終端機的 Claude Code 跑過一次才會有喔。';
+    const r = u.fiveHour.resetsAt ? new Date(u.fiveHour.resetsAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+    return '5 小時額度用了 ' + Math.round(u.fiveHour.pct) + '%' + (r ? '，' + r + ' 重置' : '') + '。' + (u.fiveHour.pct > 80 ? '省著點用喔！' : '還很夠，放心丟任務 💪');
+  }
+  if (/忙|在做|進度|狀態/.test(t)) return s ? '我正在「' + s.action + '」！' + (s.plan && s.plan.length ? '目前 ' + s.plan.filter(p => p.status === 'completed').length + '/' + s.plan.length + ' 步。' : '') : '我現在很閒，丟個任務給我吧！';
+  if (/笑話|好笑|joke/i.test(t)) return JOKES[Math.floor(Math.random() * JOKES.length)];
+  if (/累|煩|難過|加油|鼓勵/.test(t)) return '你已經做得很好了！休息一下喝口水，剩下的交給我 🤖';
+  if (/幾點|時間/.test(t)) return '現在是 ' + new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }) + '。';
+  if (/新聞/.test(t)) return news.items && news.items[0] ? '最新一則：「' + news.items[0].title + '」（' + news.items[0].source + '）。右邊有完整列表喔！' : '新聞還在抓，等我一下。';
+  if (/你好|嗨|hi|hello/i.test(t)) return '嗨嗨！我是豆豆，有任務就交給 Claude，我負責實況轉播 📺';
+  return '嗶嗶！我現在是離線模式，只聽得懂「用量」「在忙什麼」「笑話」「新聞」「幾點」這些。設定 Gemini 金鑰之後我就能跟你自由聊天囉！';
+}
+
+async function chat(body) {
+  const msgs = (Array.isArray(body.messages) ? body.messages : []).slice(-12)
+    .map(m => ({ role: m.role === 'bot' ? 'model' : 'user', parts: [{ text: String(m.text || '').slice(0, 1000) }] }))
+    .filter(m => m.parts[0].text);
+  if (!msgs.length || msgs[msgs.length - 1].role !== 'user') throw new Error('bad request');
+  const last = msgs[msgs.length - 1].parts[0].text;
+  if (!geminiKey()) return { reply: offlineReply(last), mode: 'offline' };
+  const s = readSessions()[0];
+  const u = readUsage();
+  const ctx = [
+    s ? '目前 Claude 的工作狀態：' + s.action + '。' : '目前 Claude 沒有在工作。',
+    u && u.fiveHour ? 'Claude 5 小時用量 ' + Math.round(u.fiveHour.pct) + '%。' : '',
+    '現在時間：' + new Date().toLocaleString('zh-TW', { hour12: false }) + '。',
+  ].join('');
+  try {
+    const reply = await gemini(msgs, { maxTokens: 400,
+      system: '你是「豆豆」，住在 Agent Studio 頁面裡的小機器人，負責實況轉播 Claude 的工作進度，也陪使用者聊天。' +
+        '個性活潑、貼心、有點調皮。一律用台灣繁體中文，回答簡短（80 字以內），可以用一個表情符號。' + ctx });
+    return { reply: reply || '……我腦袋打結了，再說一次？', mode: 'ai' };
+  } catch (e) {
+    return { reply: offlineReply(last) + '（AI 暫時連不上）', mode: 'offline' };
+  }
+}
+
+// ---------- HTTP ----------
+let lastViewAt = 0;
+const VIEWING_MS = 90 * 1000;   // 背景分頁會被降速（最慢約一分鐘抓一次），所以寬鬆一點
+
+const send = (res, code, obj) => {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+};
+const readBody = req => new Promise((ok, bad) => {
+  let b = ''; req.on('data', d => { b += d; if (b.length > 50000) { bad(new Error('too big')); req.destroy(); } });
+  req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { bad(e); } });
+});
+
+const server = http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];
-  if (url === '/api/ping') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ ok: true, viewing: Date.now() - lastViewAt < VIEWING_MS }));
+  try {
+    // 只接受本機頁面送來的 POST，避免其他網站偷打這個伺服器
+    if (req.method === 'POST' && req.headers.origin && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(req.headers.origin)) return send(res, 403, { error: 'forbidden' });
+    if (url === '/api/ping') return send(res, 200, { ok: true, viewing: Date.now() - lastViewAt < VIEWING_MS });
+    if (url === '/api/state') { lastViewAt = Date.now(); return send(res, 200, { now: Date.now(), sessions: readSessions() }); }
+    if (url === '/api/usage') return send(res, 200, { now: Date.now(), usage: readUsage(), ai: !!geminiKey() });
+    if (url === '/api/news' && req.method === 'GET') {
+      if (Date.now() - news.fetchedAt > HEADLINE_TTL || !news.summary || news.summary.date !== dayKey()) refreshNews(false);
+      return send(res, 200, { ...news, loading: !!newsBusy });
+    }
+    if (url === '/api/news/refresh' && req.method === 'POST') { await refreshNews(true); return send(res, 200, news); }
+    if (url === '/api/chat' && req.method === 'POST') return send(res, 200, await chat(await readBody(req)));
+    if (url === '/' || url === '/index.html') {
+      return fs.readFile(PAGE, (err, buf) => {
+        if (err) { res.writeHead(500); return res.end('page missing'); }
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(buf);
+      });
+    }
+    res.writeHead(404); res.end();
+  } catch (e) {
+    send(res, 500, { error: String(e.message || e).slice(0, 200) });
   }
-  if (url === '/api/state') {
-    lastViewAt = Date.now();
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ now: Date.now(), sessions: readSessions() }));
-  }
-  if (url === '/' || url === '/index.html') {
-    fs.readFile(PAGE, (err, buf) => {
-      if (err) { res.writeHead(500); return res.end('page missing'); }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(buf);
-    });
-    return;
-  }
-  res.writeHead(404); res.end();
 });
 
 server.on('error', e => { if (e.code === 'EADDRINUSE') process.exit(0); throw e; });
