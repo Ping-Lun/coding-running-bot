@@ -24,7 +24,7 @@
 - **跟豆豆聊天**：沒設定金鑰時是「離線模式」，聽得懂用量、在忙什麼、笑話、新聞、幾點。想自由聊天，在 `~/.claude/agent-studio/config.json` 加上你自己的 Gemini 金鑰：
 
   ```json
-  { "geminiApiKey": "你的金鑰", "geminiModel": "gemini-2.5-flash" }
+  { "geminiApiKey": "你的金鑰", "geminiModel": "gemini-3.5-flash-lite" }
   ```
 
   聊天內容、目前動作和用量會送到 Google 的 Gemini 產生回覆。

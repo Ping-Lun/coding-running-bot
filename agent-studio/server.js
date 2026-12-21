@@ -23,12 +23,25 @@ function config() {
   try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8')); } catch { return {}; }
 }
 const geminiKey = () => process.env.AGENT_STUDIO_GEMINI_KEY || config().geminiApiKey || '';
-const geminiModel = () => config().geminiModel || 'gemini-2.5-flash';
+const geminiModel = () => config().geminiModel || 'gemini-3.5-flash-lite';
+// 模型可能被下架（404）或暫時太忙（429/503），就依序換下一個
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest'];
+let lastGoodModel = null;
 
-async function gemini(contents, { system, json = false, maxTokens = 600 } = {}) {
+async function gemini(contents, opts = {}) {
   const key = geminiKey();
   if (!key) throw new Error('no-key');
-  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + geminiModel() + ':generateContent', {
+  const models = [...new Set([lastGoodModel, geminiModel(), ...FALLBACK_MODELS].filter(Boolean))];
+  let err;
+  for (const m of models) {
+    try { const t = await geminiOnce(m, key, contents, opts); lastGoodModel = m; return t; }
+    catch (e) { err = e; if (!/gemini (404|429|500|503)/.test(e.message)) throw e; }
+  }
+  throw err;
+}
+
+async function geminiOnce(model, key, contents, { system, json = false, maxTokens = 600 } = {}) {
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({
@@ -41,6 +54,11 @@ async function gemini(contents, { system, json = false, maxTokens = 600 } = {}) 
   const j = await r.json();
   if (!r.ok) throw new Error('gemini ' + r.status + ': ' + ((j.error && j.error.message) || '').slice(0, 160));
   return ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('').trim();
+}
+
+// 錯誤記到 ~/.claude/agent-studio/server-errors.log（不含金鑰）
+function logError(where, e) {
+  try { fs.appendFileSync(path.join(ROOT, 'server-errors.log'), new Date().toISOString() + ' [' + where + '] ' + String(e && e.message || e).slice(0, 300) + '\n'); } catch {}
 }
 
 // ---------- 工作階段與用量 ----------
@@ -127,7 +145,7 @@ async function refreshNews(force) {
 
     if (items.length && (force || !news.summary || news.summary.date !== dayKey() || news.summary.kind !== (geminiKey() ? 'ai' : 'top'))) {
       try { news.summary = await summarize(items); news.summaryError = null; }
-      catch (e) { news.summary = topStories(items); news.summaryError = '重點摘要暫時產生失敗，先列出焦點頭條'; }
+      catch (e) { logError('summary', e); news.summary = topStories(items); news.summaryError = '重點摘要暫時產生失敗，先列出焦點頭條'; }
     }
     try { fs.mkdirSync(ROOT, { recursive: true }); fs.writeFileSync(NEWS_FILE, JSON.stringify(news)); } catch {}
   })().finally(() => { newsBusy = null; });
@@ -160,7 +178,7 @@ async function summarize(items) {
     refs: (Array.isArray(p.ids) ? p.ids : []).map(id => byId.get(Number(id))).filter(Boolean).slice(0, 3).map(ref),
   })).filter(p => p.headline && p.refs.length);
   if (!points.length) throw new Error('empty summary');
-  return { kind: 'ai', date: dayKey(), generatedAt: Date.now(), model: geminiModel(), points };
+  return { kind: 'ai', date: dayKey(), generatedAt: Date.now(), model: lastGoodModel || geminiModel(), points };
 }
 
 // ---------- 聊天 ----------
@@ -208,6 +226,7 @@ async function chat(body) {
         '個性活潑、貼心、有點調皮。一律用台灣繁體中文，回答簡短（80 字以內），可以用一個表情符號。' + ctx });
     return { reply: reply || '……我腦袋打結了，再說一次？', mode: 'ai' };
   } catch (e) {
+    logError('chat', e);
     return { reply: offlineReply(last) + '（AI 暫時連不上）', mode: 'offline' };
   }
 }
