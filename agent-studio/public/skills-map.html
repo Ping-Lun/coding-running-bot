@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skills 指令地圖</title>
+<style>
+  :root{
+    --bg:#f6f5f1; --panel:#ffffff; --ink:#1f1e1c; --muted:#6b6862; --line:#e4e1d9;
+    --accent:#c4643a; --accent-soft:#f6e4da; --radius:12px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#1b1a18; --panel:#252421; --ink:#ecebe7; --muted:#a3a097; --line:#38362f; --accent:#e08a5f; --accent-soft:#3a2a21; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.6}
+  header{padding:28px 32px 8px;max-width:1280px;margin:0 auto}
+  h1{margin:0 0 4px;font-size:26px}
+  .sub{color:var(--muted);margin:0;font-size:14px}
+  main{max-width:1280px;margin:0 auto;padding:12px 32px 48px}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
+  input[type=search],input,textarea,select{font:inherit;color:var(--ink);background:var(--panel);
+    border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  input[type=search]{flex:1;min-width:240px}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink);
+    border-radius:8px;padding:8px 14px}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button:hover{filter:brightness(.97)}
+  .layout{display:grid;grid-template-columns:280px 1fr;gap:24px}
+  @media (max-width:860px){.layout{grid-template-columns:1fr}}
+  .card-panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .side h2{font-size:14px;margin:0 0 10px;color:var(--muted);font-weight:600}
+  .bar{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 8px;border-radius:8px;cursor:pointer;margin-bottom:4px}
+  .bar:hover{background:var(--accent-soft)}
+  .bar.active{background:var(--accent-soft);outline:1px solid var(--accent)}
+  .bar .lbl{font-size:14px}
+  .bar .num{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .bar .track{grid-column:1/-1;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+  .bar .fill{height:100%;border-radius:3px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .chip{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);cursor:pointer;background:var(--panel)}
+  .chip.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+  .skill{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;
+    cursor:pointer;display:flex;flex-direction:column;gap:6px;border-left:4px solid var(--c,#999);transition:transform .1s}
+  .skill:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.06)}
+  .skill .name{font-weight:700;font-size:16px}
+  .skill code,.detail code{font-family:Consolas,"Cascadia Mono",monospace;font-size:13px;background:var(--accent-soft);
+    padding:1px 6px;border-radius:5px;word-break:break-all}
+  .skill .desc{font-size:13.5px;color:var(--muted)}
+  .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+  .tag{font-size:11.5px;padding:1px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
+  .tag.mine{border-color:var(--accent);color:var(--accent)}
+  .count{color:var(--muted);font-size:13px;margin:0 0 10px}
+  .empty{color:var(--muted);padding:40px;text-align:center}
+  /* 詳細資訊 */
+  dialog{border:none;border-radius:16px;padding:0;max-width:640px;width:92vw;background:var(--panel);color:var(--ink);
+    box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  dialog::backdrop{background:rgba(0,0,0,.35)}
+  .detail{padding:24px 26px}
+  .detail h3{margin:0 0 4px;font-size:22px}
+  .detail h4{margin:18px 0 6px;font-size:14px;color:var(--muted)}
+  .detail p,.detail li{font-size:14.5px;margin:4px 0}
+  .detail ul{padding-left:20px;margin:4px 0}
+  .cmdrow{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .cmdrow code{font-size:15px;padding:4px 10px}
+  .actions{display:flex;gap:8px;justify-content:flex-end;padding:14px 26px;border-top:1px solid var(--line)}
+  form.detail label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+  form.detail input,form.detail textarea,form.detail select{width:100%}
+  form.detail textarea{min-height:70px;resize:vertical}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);
+    padding:8px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>Skills 指令地圖</h1>
+  <p class="sub">點卡片看詳細用法；左側長條可依類別篩選。按「＋ 新增 skill」可自行加入，資料會存在這個瀏覽器裡。</p>
+</header>
+<main>
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="搜尋名稱、指令、說明…（例如：論文、PR、瀏覽器）">
+    <button class="primary" id="addBtn">＋ 新增 skill</button>
+    <button id="exportBtn" title="把你自己新增的 skills 匯出成 JSON">匯出</button>
+    <button id="importBtn" title="匯入先前匯出的 JSON">匯入</button>
+    <input type="file" id="importFile" accept=".json" hidden>
+  </div>
+  <div class="layout">
+    <aside class="side">
+      <div class="card-panel">
+        <h2>依類別</h2>
+        <div id="bars"></div>
+        <h2 style="margin-top:16px">來源</h2>
+        <div class="chips" id="srcChips"></div>
+      </div>
+    </aside>
+    <section>
+      <p class="count" id="count"></p>
+      <div class="grid" id="grid"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================================================================
+   Skills 資料
+   想直接改檔案新增 skill，就在 BUILTIN 陣列最後照格式加一筆：
+   {
+     name: "名稱", cmd: "/指令", cat: "類別（見 CATS）", src: "來源（見 SRCS）",
+     desc: "一句話說明它做什麼",
+     usage: "什麼時候用、怎麼用",
+     examples: ["範例說法 1", "範例說法 2"],
+     note: "（選填）注意事項"
+   }
+   也可以在網頁上按「＋ 新增 skill」，不用改程式碼。
+   ================================================================ */
+const CATS = {
+  "寫作與文件":   "#c4643a",
+  "研究與決策":   "#7a5cc4",
+  "程式開發":     "#2f8a6b",
+  "Git 與 PR":    "#2d6fb3",
+  "自動化與排程": "#b8862b",
+  "Claude 設定":  "#8a6d5a",
+  "瀏覽器與電腦": "#c2457a",
+  "視覺化與小工具":"#3f9aa8",
+  "其他":         "#888888"
+};
+const SRCS = ["專案本機", "使用者全域", "外掛 plugin", "Anthropic 內建", "Claude Code 內建", "自訂"];
+
+const BUILTIN = [
+  // ---------- 專案本機 (.agents/skills) ----------
+  { name:"find-skills", cmd:"/find-skills", cat:"Claude 設定", src:"專案本機",
+    desc:"幫你找到並安裝新的 agent skill。",
+    usage:"想知道「有沒有 skill 可以做某件事」或想安裝新 skill 時使用。一般的操作問題不需要它。",
+    examples:["有沒有可以幫我做簡報的 skill？","幫我找一個處理 LaTeX 的 skill 並安裝"] },
+  { name:"personal-statement", cmd:"/personal-statement", cat:"寫作與文件", src:"專案本機",
+    desc:"撰寫、架構與潤飾個人陳述（PS）、自我介紹、讀書計畫、動機信、求職信。",
+    usage:"留學申請、研究所／博士申請、獎學金、求職等需要個人陳述時使用。可以先給它你的經歷與目標學校，它會協助規劃結構再撰寫。",
+    examples:["幫我寫一份申請美國 CS 碩士的 SOP","幫我潤飾這份自傳，讓它更有說服力"] },
+  { name:"research-proposal", cmd:"/research-proposal", cat:"寫作與文件", src:"專案本機",
+    desc:"撰寫博士研究計畫書／開題報告：背景、研究缺口、研究問題、方法、時程、貢獻。",
+    usage:"需要前瞻性的研究計畫時使用，中英文皆可。不適合回顧型文獻綜述。申請經費時可撰寫內容，但不會幫你填資助單位的表單或預算表。",
+    examples:["幫我寫一份關於多模態 LLM 的博士研究計畫","幫我擬開題報告的研究方法章節"] },
+
+  // ---------- 使用者全域 (~/.claude/skills) ----------
+  { name:"arena", cmd:"/arena", cat:"研究與決策", src:"使用者全域",
+    desc:"讓多個 Claude 分身用不同策略解同一題，淘汰賽互相攻擊與修正，最後選出最佳解。",
+    usage:"對答案不滿意、想「再試一次、做得更好」時使用。預設 100 個 sub-agent，加 --quick 只用 16 個。",
+    examples:["/arena 幫我重寫這段程式讓它更快","/arena --quick 這個標題再想更好的"],
+    note:"會啟動大量 sub-agent，耗用的 token 很多。" },
+  { name:"llm-council", cmd:"/llm-council", cat:"研究與決策", src:"使用者全域",
+    desc:"5 位 AI 顧問各自分析你的問題，匿名互評後綜合出最終建議。",
+    usage:"面對有取捨、有風險的真實決策時使用。說「council this」「pressure-test this」「我在 A 和 B 之間猶豫」都會觸發。簡單是非題不適用。",
+    examples:["council this：我該先讀博士還是先工作？","幫我 stress-test 這個創業點子"] },
+  { name:"zh-tw-writing", cmd:"/zh-tw-writing", cat:"寫作與文件", src:"使用者全域",
+    desc:"繁體中文（台灣）正式文件的寫作與排版規範，附檢查腳本。",
+    usage:"撰寫或修改要給別人看的中文文件（報告、作業、論文、企劃書、信件），潤稿、校對排版，或把英文翻成繁中時使用。日常對話、程式碼、commit 訊息不適用。",
+    examples:["幫我把這份報告改成正式的繁體中文","把這篇英文摘要翻成中文"] },
+
+  // ---------- 外掛 plugin ----------
+  { name:"writing-humanizer", cmd:"/writing-humanizer:writing-humanizer", cat:"寫作與文件", src:"外掛 plugin",
+    desc:"去除文字中的 AI 腔，讓文章讀起來更自然、像人寫的。",
+    usage:"提供一段文字並要求「去 AI 味」「人性化」「改寫得更自然」「潤稿」時使用。",
+    examples:["幫我把這段去 AI 味","這篇讀起來太像 ChatGPT，改自然一點"] },
+  { name:"tdd", cmd:"/mattpocock-skills:tdd", cat:"程式開發", src:"外掛 plugin",
+    desc:"測試驅動開發：先寫測試，再實作（red-green-refactor）。",
+    usage:"想用測試先行的方式加功能或修 bug，或需要整合測試時使用。",
+    examples:["用 TDD 幫我實作登入驗證","先寫測試再修這個 bug"] },
+  { name:"diagnosing-bugs", cmd:"/mattpocock-skills:diagnosing-bugs", cat:"程式開發", src:"外掛 plugin",
+    desc:"針對難纏 bug 和效能退化的系統化診斷流程。",
+    usage:"說「diagnose」「debug this」，或回報某個功能壞掉、拋錯、測試失敗、變慢時使用。",
+    examples:["debug this：上傳圖片後聊天就當掉","為什麼這支 API 變得很慢？"] },
+  { name:"prototype", cmd:"/mattpocock-skills:prototype", cat:"程式開發", src:"外掛 plugin",
+    desc:"做一個用完即丟的原型，用來回答設計問題。",
+    usage:"想快速驗證狀態模型或邏輯是否合理，或探索 UI 該長什麼樣子時使用。",
+    examples:["幫我做個原型看看這個購物車流程","快速做一個 UI 草稿給我看"] },
+  { name:"research", cmd:"/mattpocock-skills:research", cat:"研究與決策", src:"外掛 plugin",
+    desc:"依據高可信度的一手資料調查問題，把結果寫成 repo 裡的 Markdown 檔。",
+    usage:"想研究某個主題、蒐集文件或 API 事實，或把閱讀工作交給背景 agent 時使用。",
+    examples:["研究一下 Chainlit 怎麼做串流，寫成筆記"] },
+  { name:"domain-modeling", cmd:"/mattpocock-skills:domain-modeling", cat:"程式開發", src:"外掛 plugin",
+    desc:"建立並精煉專案的領域模型、術語表與架構決策紀錄（ADR）。",
+    usage:"討論程式碼術語、撰寫 GLOSSARY.md，或記錄 ADR 時使用。",
+    examples:["幫這個專案整理一份 GLOSSARY.md","把我們剛剛的決定寫成 ADR"] },
+  { name:"codebase-design", cmd:"/mattpocock-skills:codebase-design", cat:"程式開發", src:"外掛 plugin",
+    desc:"設計「深模組」的共同語彙：介面、接縫、可測試性。",
+    usage:"想改善模組介面、決定接縫位置、讓程式更好測試或更好讓 AI 閱讀時使用。",
+    examples:["這個模組的介面要怎麼設計比較好？"] },
+  { name:"code-review（mattpocock）", cmd:"/mattpocock-skills:code-review", cat:"程式開發", src:"外掛 plugin",
+    desc:"從某個 commit／分支起，依「程式規範」與「需求規格」兩個面向審查變更。",
+    usage:"想審查分支、PR、進行中的變更，或說「review since X」時使用。兩種審查會平行跑。",
+    examples:["review since main","幫我審查這個 PR 是否符合 issue 需求"] },
+  { name:"pr", cmd:"/mattpocock-skills:pr", cat:"Git 與 PR", src:"外掛 plugin",
+    desc:"撰寫 Pull Request 的說明內容。",
+    usage:"要寫 PR 描述時使用。",
+    examples:["幫我寫這個 PR 的說明"] },
+  { name:"wizard", cmd:"/mattpocock-skills:wizard", cat:"自動化與排程", src:"外掛 plugin",
+    desc:"產生互動式 bash 精靈，一步步帶你完成只有你能做的步驟。",
+    usage:"設定基礎設施、憑證或 CI secrets、操作陌生的第三方後台、跑一次性遷移時使用。",
+    examples:["做一個精靈帶我設定 GitHub Actions secrets"] },
+  { name:"grilling", cmd:"/mattpocock-skills:grilling", cat:"研究與決策", src:"外掛 plugin",
+    desc:"毫不留情地拷問你的計畫、決策或想法。",
+    usage:"想壓力測試自己的想法，或說「grill me」時使用。",
+    examples:["grill me：我打算用 Gemini 做客服機器人"] },
+  { name:"writing-for-agents", cmd:"/mattpocock-skills:writing-for-agents", cat:"Claude 設定", src:"外掛 plugin",
+    desc:"撰寫給 agent 讀的文件。",
+    usage:"建立或修改 skill、AGENTS.md、CLAUDE.md 時使用。",
+    examples:["幫我改寫這個專案的 CLAUDE.md"] },
+
+  // ---------- Anthropic 內建 ----------
+  { name:"deep-research", cmd:"/anthropic-skills:deep-research", cat:"研究與決策", src:"Anthropic 內建",
+    desc:"跨多個來源研究主題，比較選項、分析趨勢，寫成完整的敘事型報告。",
+    usage:"需要大量搜尋並整合成報告時使用（市場分析、文獻回顧、方案比較）。會調度研究 sub-agent。",
+    examples:["研究 2026 年主流 AI agent 框架並比較","幫我調查台灣電動機車市場"] },
+  { name:"docs", cmd:"/anthropic-skills:docs", cat:"寫作與文件", src:"Anthropic 內建",
+    desc:"建立可分享、可留言、可共同編輯的線上文件，可匯出 Word／PDF／Markdown。",
+    usage:"需要一份要保存、分享或寄出的文件（報告、提案、履歷、信件、SOP）而沒指定檔案格式時，預設用它。",
+    examples:["幫我寫一份專案提案文件","做一份讀書會的 SOP"] },
+  { name:"docx", cmd:"/anthropic-skills:docx", cat:"寫作與文件", src:"Anthropic 內建",
+    desc:"建立、讀取、編輯 Word 文件（.docx／.dotx），含追蹤修訂與註解。",
+    usage:"明確要 Word 檔，或要修改現有 .docx 時使用。",
+    examples:["把這份報告做成 Word 檔","幫我修改 report.docx 的第二節"] },
+  { name:"pdf", cmd:"/anthropic-skills:pdf", cat:"寫作與文件", src:"Anthropic 內建",
+    desc:"處理 PDF：擷取文字／表格、合併、分割、旋轉、浮水印、填表、加密、OCR。",
+    usage:"任何和 PDF 有關的工作都用它。",
+    examples:["把這三個 PDF 合併","擷取這份 PDF 裡的表格"] },
+  { name:"pptx", cmd:"/anthropic-skills:pptx", cat:"寫作與文件", src:"Anthropic 內建",
+    desc:"建立、讀取、編輯 PowerPoint 簡報（.pptx／.potx）。",
+    usage:"要做 PowerPoint 檔，或要讀取、修改現有 .pptx 時使用。",
+    examples:["做一份 10 頁的期末報告 PPT","把這份 pptx 的講者備註抓出來"] },
+  { name:"xlsx", cmd:"/anthropic-skills:xlsx", cat:"寫作與文件", src:"Anthropic 內建",
+    desc:"建立或編輯試算表（.xlsx／.csv／.tsv），含公式、格式、圖表、資料清理。",
+    usage:"主要產出或輸入是試算表檔案時使用。",
+    examples:["把這份 CSV 整理成有公式的 Excel","清理這個亂掉的表格"] },
+  { name:"google-workspace", cmd:"/anthropic-skills:google-workspace", cat:"寫作與文件", src:"Anthropic 內建",
+    desc:"建立或修改你 Google Drive 裡的 Docs、Sheets、Slides。",
+    usage:"明確提到 Google 文件／試算表／簡報並要新增或修改時使用。",
+    examples:["在我的 Google Sheets 新增一個分頁"] },
+  { name:"built-in-browser", cmd:"/anthropic-skills:built-in-browser", cat:"瀏覽器與電腦", src:"Anthropic 內建",
+    desc:"使用 Claude 桌面 App 內建的瀏覽器窗格（分頁、登入、預覽 dev server）。",
+    usage:"Claude 第一次要用內建瀏覽器前會先讀它。",
+    examples:["用你自己的瀏覽器打開 localhost:8000"] },
+  { name:"chrome-browser", cmd:"/anthropic-skills:chrome-browser", cat:"瀏覽器與電腦", src:"Anthropic 內建",
+    desc:"透過 Claude in Chrome 擴充功能操作你真正的 Chrome（含你的登入狀態）。",
+    usage:"Claude 第一次要用 Chrome 擴充功能前會先讀它。",
+    examples:["用 Chrome 幫我查一下這個網站的價格"] },
+  { name:"computer-use", cmd:"/anthropic-skills:computer-use", cat:"瀏覽器與電腦", src:"Anthropic 內建",
+    desc:"截圖並操作你電腦上的桌面應用程式（點擊、輸入、捲動）。",
+    usage:"要在本機 App（檔案總管、記事本、系統設定等）做事或看螢幕時使用。網站不適用。",
+    examples:["幫我在記事本裡打一份清單","看一下我現在螢幕上開了什麼"] },
+  { name:"skill-creator", cmd:"/anthropic-skills:skill-creator", cat:"Claude 設定", src:"Anthropic 內建",
+    desc:"從零建立新 skill、修改現有 skill，並跑測試評估效果。",
+    usage:"想自己做一個 skill，或優化 skill 的描述讓它更容易被觸發時使用。",
+    examples:["幫我做一個整理會議紀錄的 skill"] },
+  { name:"setup-claude", cmd:"/anthropic-skills:setup-claude", cat:"Claude 設定", src:"Anthropic 內建",
+    desc:"引導式設定：安裝適合你角色的外掛、連接工具、試用 skill。",
+    usage:"剛開始使用、想一次把環境設好時使用。",
+    examples:["/anthropic-skills:setup-claude"] },
+  { name:"consolidate-memory", cmd:"/anthropic-skills:consolidate-memory", cat:"Claude 設定", src:"Anthropic 內建",
+    desc:"整理記憶檔：合併重複、修正過時資訊、精簡索引。",
+    usage:"記憶越來越亂或有矛盾時使用。",
+    examples:["幫我整理一下你的記憶"] },
+  { name:"import-memory", cmd:"/anthropic-skills:import-memory", cat:"Claude 設定", src:"Anthropic 內建",
+    desc:"把其他 AI 助理匯出的記憶匯入 Claude。",
+    usage:"從 ChatGPT 等工具搬家時使用。",
+    examples:["這是我從 ChatGPT 匯出的記憶，幫我匯入"] },
+  { name:"explain-usage", cmd:"/anthropic-skills:explain-usage", cat:"Claude 設定", src:"Anthropic 內建",
+    desc:"用一張簡單的圖說明這次對話的 token 花在哪裡。",
+    usage:"想知道用量去向時使用。",
+    examples:["我的 token 都花去哪了？"] },
+  { name:"morning", cmd:"/anthropic-skills:morning", cat:"自動化與排程", src:"Anthropic 內建",
+    desc:"產生晨間簡報頁面，或設定成每個工作天自動執行。",
+    usage:"明確要看或設定晨間簡報時使用。單純問今天行程不會觸發。",
+    examples:["/morning","幫我設定每天早上的晨間簡報"] },
+  { name:"android-widget-builder", cmd:"/anthropic-skills:android-widget-builder", cat:"視覺化與小工具", src:"Anthropic 內建",
+    desc:"為 Android 版 Claude App 製作主畫面小工具。",
+    usage:"在 Android 上說「幫我做一個 widget」時使用。",
+    examples:["做一個顯示倒數天數的 widget"] },
+  { name:"iphone-widget-builder", cmd:"/anthropic-skills:iphone-widget-builder", cat:"視覺化與小工具", src:"Anthropic 內建",
+    desc:"為 iPhone／iPad 版 Claude App 製作主畫面或鎖定畫面小工具。",
+    usage:"說「iPhone widget」「鎖定畫面小工具」時使用。",
+    examples:["做一個鎖定畫面的天氣小工具"] },
+
+  // ---------- Claude Code 內建 ----------
+  { name:"dataviz", cmd:"/dataviz", cat:"視覺化與小工具", src:"Claude Code 內建",
+    desc:"製作圖表、儀表板與資料視覺化的設計方法（配色、標記、互動規則）。",
+    usage:"要畫任何圖表或儀表板前，Claude 會先讀它。",
+    examples:["把這份成績資料畫成圖表","做一個銷售儀表板"] },
+  { name:"code-review", cmd:"/code-review [low|medium|high|xhigh|max|ultra] [目標]", cat:"程式開發", src:"Claude Code 內建",
+    desc:"審查目前的 diff、PR 或分支，找出正確性 bug 與違反 CLAUDE.md 的地方。",
+    usage:"可指定強度；加 --fix 直接修、--comment 留 PR 留言。ultra 會在雲端跑多 agent 深度審查（需自行輸入、另計費）。",
+    examples:["/code-review","/code-review high --fix","/code-review ultra"] },
+  { name:"simplify", cmd:"/simplify", cat:"程式開發", src:"Claude Code 內建",
+    desc:"檢查變更的程式碼能否重用、簡化、提升效率，並直接套用修改。",
+    usage:"寫完功能想整理程式品質時使用。它不找 bug，找 bug 請用 /code-review。",
+    examples:["/simplify"] },
+  { name:"security-review", cmd:"/security-review", cat:"程式開發", src:"Claude Code 內建",
+    desc:"對目前分支尚未合併的變更做完整的資安審查。",
+    usage:"上線或發 PR 前想檢查安全性時使用。",
+    examples:["/security-review"] },
+  { name:"init", cmd:"/init", cat:"Claude 設定", src:"Claude Code 內建",
+    desc:"為專案產生 CLAUDE.md，記錄程式碼架構與慣例。",
+    usage:"新專案第一次用 Claude Code 時使用。",
+    examples:["/init"] },
+  { name:"run", cmd:"/run", cat:"程式開發", src:"Claude Code 內建",
+    desc:"啟動並操作這個專案的 App，確認改動真的能動。",
+    usage:"想啟動、截圖 App，或在真實 App 裡驗證變更時使用。",
+    examples:["/run","把 Chainlit 跑起來讓我看看"] },
+  { name:"claude-api", cmd:"/claude-api", cat:"程式開發", src:"Claude Code 內建",
+    desc:"Claude API、SDK、模型遷移與 ant CLI 的參考資料。",
+    usage:"程式要呼叫 Claude／Anthropic API，或問 LLM 價格、模型、限制時使用。",
+    examples:["幫我把這支程式改用 Claude API","Claude 的 prompt caching 怎麼用？"] },
+  { name:"ship", cmd:"/ship", cat:"Git 與 PR", src:"Claude Code 內建",
+    desc:"commit 並 push、開 PR、審查變更，並持續追蹤直到合併或關閉（最多 7 天）。",
+    usage:"只能由你親自輸入 /ship 啟動。Claude 不會自己合併 PR。",
+    examples:["/ship"], note:"必須自己輸入指令，Claude 不會主動呼叫。" },
+  { name:"steward", cmd:"/steward", cat:"Git 與 PR", src:"Claude Code 內建",
+    desc:"看管這個分支的 PR：處理衝突、CI 失敗、審查留言，直到合併或關閉。",
+    usage:"只能由你親自輸入 /steward 啟動。不會先做程式審查。",
+    examples:["/steward"], note:"必須自己輸入指令，Claude 不會主動呼叫。" },
+  { name:"claude-approvals", cmd:"/claude-approvals", cat:"Git 與 PR", src:"Claude Code 內建",
+    desc:"建立或修改 Claude Approvals 的審核政策檔（.claude/approvals.yml）與自訂分類器。",
+    usage:"設定哪些 PR 需要人工審查時使用。",
+    examples:["幫我設定只改文件的 PR 可以自動通過"] },
+  { name:"eval-builder", cmd:"/eval-builder", cat:"Git 與 PR", src:"Claude Code 內建",
+    desc:"用這個 repo 的歷史資料測試並調整程式審查或 Approvals 分類器的效果。",
+    usage:"想知道 code review 或分類器在你的程式碼上表現如何時使用。",
+    examples:["code review 在這個 repo 上準不準？"] },
+  { name:"loop", cmd:"/loop [間隔] <指令>", cat:"自動化與排程", src:"Claude Code 內建",
+    desc:"依固定間隔重複執行某個提示或指令；不給間隔就由 Claude 自行決定節奏。",
+    usage:"需要輪詢狀態或定期重做某件事時使用，例如每 5 分鐘檢查部署。",
+    examples:["/loop 5m 檢查部署狀態","/loop /code-review"] },
+  { name:"schedule", cmd:"/schedule", cat:"自動化與排程", src:"Claude Code 內建",
+    desc:"建立、修改、列出或執行雲端排程任務（cron 或指定時間執行一次）。",
+    usage:"想讓雲端 agent 定期或在某個時間點自動工作時使用。",
+    examples:["每週一早上 9 點幫我整理上週的 commit","明天下午 3 點提醒我檢查這個 PR"] },
+  { name:"update-config", cmd:"/update-config", cat:"Claude 設定", src:"Claude Code 內建",
+    desc:"修改 settings.json：權限、環境變數、hooks、自動化行為。",
+    usage:"說「以後每次 X 就 Y」「允許 npm 指令」「設定 DEBUG=true」時使用。",
+    examples:["允許 git 指令不用每次問我","每次 commit 前自動跑測試"] },
+  { name:"keybindings-help", cmd:"/keybindings-help", cat:"Claude 設定", src:"Claude Code 內建",
+    desc:"自訂鍵盤快捷鍵（~/.claude/keybindings.json）。",
+    usage:"想改送出鍵、加組合鍵時使用。",
+    examples:["把送出改成 Ctrl+Enter"] },
+  { name:"fewer-permission-prompts", cmd:"/fewer-permission-prompts", cat:"Claude 設定", src:"Claude Code 內建",
+    desc:"掃描過去的對話，把常用的唯讀指令加入允許清單，減少權限詢問。",
+    usage:"覺得 Claude 一直跳出權限確認很煩時使用。",
+    examples:["/fewer-permission-prompts"] },
+  { name:"plugin-authoring", cmd:"/plugin-authoring", cat:"Claude 設定", src:"Claude Code 內建",
+    desc:"製作 mod：改變 Claude 介面或行為，例如主題、側邊面板、狀態列、slash 指令、hook。",
+    usage:"想客製化 Claude 本身的外觀或行為時使用。",
+    examples:["幫我做一個深綠色的主題","加一個顯示番茄鐘的側邊面板"] }
+];
+
+/* ================================================================
+   以下為程式邏輯，一般不需要修改
+   ================================================================ */
+const LS_KEY = "skills-map-custom-v1";
+const loadCustom = () => { try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch { return []; } };
+const saveCustom = list => localStorage.setItem(LS_KEY, JSON.stringify(list));
+let custom = loadCustom();
+const allSkills = () => [...BUILTIN.map(s => ({...s, builtin:true})), ...custom.map((s,i) => ({...s, builtin:false, idx:i}))];
+
+let state = { q:"", cat:null, src:null };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const color = cat => CATS[cat] || CATS["其他"];
+
+function matches(s){
+  if (state.cat && s.cat !== state.cat) return false;
+  if (state.src && s.src !== state.src) return false;
+  if (!state.q) return true;
+  const hay = [s.name, s.cmd, s.cat, s.src, s.desc, s.usage, s.note, ...(s.examples||[])].join(" ").toLowerCase();
+  return state.q.toLowerCase().split(/\s+/).every(w => hay.includes(w));
+}
+
+function renderBars(){
+  const list = allSkills().filter(s => !state.src || s.src === state.src);
+  const counts = {};
+  list.forEach(s => counts[s.cat] = (counts[s.cat]||0) + 1);
+  const cats = Object.keys(CATS).filter(c => counts[c]);
+  Object.keys(counts).forEach(c => { if (!cats.includes(c)) cats.push(c); });
+  const max = Math.max(1, ...Object.values(counts));
+  $("bars").innerHTML =
+    `<div class="bar ${!state.cat?"active":""}" data-cat=""><span class="lbl">全部</span><span class="num">${list.length}</span></div>` +
+    cats.map(c => `<div class="bar ${state.cat===c?"active":""}" data-cat="${esc(c)}">
+      <span class="lbl">${esc(c)}</span><span class="num">${counts[c]}</span>
+      <div class="track"><div class="fill" style="width:${counts[c]/max*100}%;background:${color(c)}"></div></div></div>`).join("");
+  $("bars").querySelectorAll(".bar").forEach(el => el.onclick = () => { state.cat = el.dataset.cat || null; render(); });
+}
+
+function renderSrc(){
+  const used = [...new Set(allSkills().map(s => s.src))];
+  const order = [...SRCS.filter(s => used.includes(s)), ...used.filter(s => !SRCS.includes(s))];
+  $("srcChips").innerHTML = [`<span class="chip ${!state.src?"active":""}" data-src="">全部</span>`,
+    ...order.map(s => `<span class="chip ${state.src===s?"active":""}" data-src="${esc(s)}">${esc(s)}</span>`)].join("");
+  $("srcChips").querySelectorAll(".chip").forEach(el => el.onclick = () => { state.src = el.dataset.src || null; render(); });
+}
+
+function renderGrid(){
+  const list = allSkills().filter(matches);
+  $("count").textContent = `顯示 ${list.length} 個 skill（共 ${allSkills().length} 個，其中 ${custom.length} 個為你自訂）`;
+  if (!list.length){ $("grid").innerHTML = `<div class="empty">找不到符合的 skill。</div>`; return; }
+  $("grid").innerHTML = list.map(s => `
+    <div class="skill" style="--c:${color(s.cat)}" data-key="${s.builtin ? "b:"+BUILTIN.indexOf(BUILTIN.find(b=>b.name===s.name)) : "c:"+s.idx}">
+      <div class="name">${esc(s.name)}</div>
+      <code>${esc(s.cmd)}</code>
+      <div class="desc">${esc(s.desc)}</div>
+      <div class="meta"><span class="tag" style="border-color:${color(s.cat)};color:${color(s.cat)}">${esc(s.cat)}</span>
+        <span class="tag ${s.builtin?"":"mine"}">${esc(s.src)}</span></div>
+    </div>`).join("");
+  $("grid").querySelectorAll(".skill").forEach(el => el.onclick = () => openDetail(el.dataset.key));
+}
+
+function getByKey(key){
+  const [t,i] = key.split(":");
+  return t === "b" ? {...BUILTIN[+i], builtin:true} : {...custom[+i], builtin:false, idx:+i};
+}
+
+function openDetail(key){
+  const s = getByKey(key);
+  const dlg = $("dlg");
+  dlg.innerHTML = `
+    <div class="detail">
+      <div class="meta" style="margin-bottom:8px"><span class="tag" style="border-color:${color(s.cat)};color:${color(s.cat)}">${esc(s.cat)}</span><span class="tag">${esc(s.src)}</span></div>
+      <h3>${esc(s.name)}</h3>
+      <div class="cmdrow"><code>${esc(s.cmd)}</code><button id="copyCmd">複製指令</button></div>
+      <h4>做什麼</h4><p>${esc(s.desc)}</p>
+      <h4>使用方法</h4><p>${esc(s.usage || "（未填寫）")}</p>
+      ${s.examples && s.examples.length ? `<h4>範例說法</h4><ul>${s.examples.map(e=>`<li>${esc(e)}</li>`).join("")}</ul>` : ""}
+      ${s.note ? `<h4>注意</h4><p>${esc(s.note)}</p>` : ""}
+      <p style="color:var(--muted);font-size:12.5px;margin-top:18px">提示：直接輸入指令，或用一般句子描述需求，Claude 都會自動判斷要不要使用這個 skill。</p>
+    </div>
+    <div class="actions">
+      ${s.builtin ? "" : `<button id="delBtn">刪除</button><button id="editBtn">編輯</button>`}
+      <button class="primary" id="closeBtn">關閉</button>
+    </div>`;
+  dlg.querySelector("#closeBtn").onclick = () => dlg.close();
+  dlg.querySelector("#copyCmd").onclick = () => copy(s.cmd.split(" ")[0]);
+  if (!s.builtin){
+    dlg.querySelector("#editBtn").onclick = () => openForm(s.idx);
+    dlg.querySelector("#delBtn").onclick = () => {
+      if (!confirm(`確定要刪除「${s.name}」嗎？`)) return;
+      custom.splice(s.idx,1); saveCustom(custom); dlg.close(); render(); toast("已刪除");
+    };
+  }
+  if (!dlg.open) dlg.showModal();
+}
+
+function openForm(idx){
+  const editing = idx !== undefined;
+  const s = editing ? custom[idx] : { src:"自訂", cat:"其他", examples:[] };
+  const dlg = $("dlg");
+  dlg.innerHTML = `
+    <form class="detail" id="f" method="dialog">
+      <h3>${editing ? "編輯 skill" : "新增 skill"}</h3>
+      <label>名稱 *</label><input name="name" required value="${esc(s.name)}" placeholder="例如：meeting-notes">
+      <label>指令 *</label><input name="cmd" required value="${esc(s.cmd)}" placeholder="例如：/meeting-notes">
+      <label>類別</label>
+      <input name="cat" list="catList" value="${esc(s.cat)}" placeholder="可選既有類別，或自己打新的">
+      <datalist id="catList">${Object.keys(CATS).map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+      <label>來源</label>
+      <input name="src" list="srcList" value="${esc(s.src)}">
+      <datalist id="srcList">${SRCS.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+      <label>做什麼（一句話）*</label><input name="desc" required value="${esc(s.desc)}">
+      <label>使用方法</label><textarea name="usage">${esc(s.usage)}</textarea>
+      <label>範例說法（一行一個）</label><textarea name="examples">${esc((s.examples||[]).join("\n"))}</textarea>
+      <label>注意事項（選填）</label><input name="note" value="${esc(s.note)}">
+    </form>
+    <div class="actions"><button id="cancelBtn">取消</button><button class="primary" id="saveBtn">儲存</button></div>`;
+  dlg.querySelector("#cancelBtn").onclick = () => dlg.close();
+  dlg.querySelector("#saveBtn").onclick = () => {
+    const f = dlg.querySelector("#f");
+    if (!f.reportValidity()) return;
+    const d = Object.fromEntries(new FormData(f));
+    const item = { name:d.name.trim(), cmd:d.cmd.trim(), cat:d.cat.trim()||"其他", src:d.src.trim()||"自訂",
+      desc:d.desc.trim(), usage:d.usage.trim(), note:d.note.trim(),
+      examples:d.examples.split("\n").map(x=>x.trim()).filter(Boolean) };
+    if (editing) custom[idx] = item; else custom.push(item);
+    saveCustom(custom); dlg.close(); render(); toast(editing ? "已更新" : "已新增");
+  };
+  if (!dlg.open) dlg.showModal();
+}
+
+function copy(text){
+  navigator.clipboard?.writeText(text).then(() => toast("已複製 " + text), () => toast(text));
+}
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 1600);
+}
+
+function render(){ renderBars(); renderSrc(); renderGrid(); }
+
+$("q").oninput = e => { state.q = e.target.value.trim(); renderGrid(); };
+$("addBtn").onclick = () => openForm();
+$("exportBtn").onclick = () => {
+  if (!custom.length) return toast("目前沒有自訂的 skill 可以匯出");
+  const blob = new Blob([JSON.stringify(custom, null, 2)], {type:"application/json"});
+  const a = Object.assign(document.createElement("a"), {href:URL.createObjectURL(blob), download:"my-skills.json"});
+  a.click(); URL.revokeObjectURL(a.href);
+};
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data)) throw 0;
+    const names = new Set(custom.map(s => s.name));
+    const added = data.filter(s => s && s.name && s.cmd && !names.has(s.name));
+    custom.push(...added); saveCustom(custom); render(); toast(`匯入 ${added.length} 個 skill`);
+  } catch { toast("檔案格式不正確"); }
+  e.target.value = "";
+};
+render();
+</script>
+</body>
+</html>

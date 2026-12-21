@@ -16,6 +16,7 @@ const PORT = Number(process.env.AGENT_STUDIO_PORT || 7777);
 const ROOT = path.join(os.homedir(), '.claude', 'agent-studio');
 const DIR = path.join(ROOT, 'sessions');
 const PAGE = path.join(__dirname, 'public', 'index.html');
+const SKILLS_PAGE = path.join(__dirname, 'public', 'skills-map.html');   // 指令地圖
 const KEEP_MS = 24 * 3600 * 1000;
 
 // ---------- 設定 ----------
@@ -330,7 +331,8 @@ const server = http.createServer(async (req, res) => {
     if (url === '/api/state') { lastViewAt = Date.now(); return send(res, 200, { now: Date.now(), sessions: readSessions() }); }
     if (url === '/api/usage') return send(res, 200, { now: Date.now(), usage: readUsage(), ai: !!geminiKey() });
     if (url === '/api/news' && req.method === 'GET') {
-      if (Date.now() - news.fetchedAt > HEADLINE_TTL || !news.summary || news.summary.date !== dayKey()) refreshNews(false);
+      const retryAi = geminiKey() && news.summary && news.summary.kind !== 'ai' && Date.now() - (news.summary.generatedAt || 0) > 15 * 60 * 1000;
+      if (Date.now() - news.fetchedAt > HEADLINE_TTL || !news.summary || news.summary.date !== dayKey() || retryAi) refreshNews(retryAi);
       return send(res, 200, { ...news, loading: !!newsBusy });
     }
     if (url === '/api/weather') {
@@ -340,8 +342,9 @@ const server = http.createServer(async (req, res) => {
     if (url === '/api/weather/refresh' && req.method === 'POST') { await refreshWeather(); return send(res, 200, weather); }
     if (url === '/api/news/refresh' && req.method === 'POST') { await refreshNews(true); return send(res, 200, news); }
     if (url === '/api/chat' && req.method === 'POST') return send(res, 200, await chat(await readBody(req)));
-    if (url === '/' || url === '/index.html') {
-      return fs.readFile(PAGE, (err, buf) => {
+    const pages = { '/': PAGE, '/index.html': PAGE, '/skills-map': SKILLS_PAGE, '/skills-map.html': SKILLS_PAGE };
+    if (pages[url]) {
+      return fs.readFile(pages[url], (err, buf) => {
         if (err) { res.writeHead(500); return res.end('page missing'); }
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(buf);

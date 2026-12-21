@@ -34,7 +34,19 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(300px,1fr)
   .logcard .log{max-height:260px}
   .newscard .newsbody{max-height:560px}
 }
-.clock{margin-left:auto;text-align:right;line-height:1.2;white-space:nowrap}
+.mapbtn{margin-left:auto;white-space:nowrap}
+.refresh{white-space:nowrap;display:flex;align-items:center;gap:6px}
+.refresh:disabled{opacity:.6}
+/* 指令地圖（全螢幕面板） */
+.mapview{position:fixed;inset:0;z-index:50;background:#0008;display:none;padding:24px}
+.mapview.show{display:flex;animation:slidein .2s ease-out}
+.mapbox{flex:1;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 20px 60px #000a}
+.mapbar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.mapbar b{flex:1}
+.mapbar a{color:var(--muted);font-size:13px;text-decoration:none}
+.mapbar a:hover{color:var(--ink)}
+.mapbox iframe{flex:1;border:0;width:100%;background:#fff}
+.clock{text-align:right;line-height:1.2;white-space:nowrap}
 .clock b{font-size:18px;font-variant-numeric:tabular-nums;display:block}
 .clock span{font-size:12px;color:var(--muted)}
 .card h3{display:flex;align-items:center;gap:8px}
@@ -275,6 +287,8 @@ svg .accent-s{stroke:var(--accent);transition:stroke .4s}
 <header>
   <div class="brand"><i id="conn"></i>Agent Studio</div>
   <nav class="tabs" id="tabs"></nav>
+  <button class="btn mapbtn" id="openMap" title="打開 Skills 指令地圖">📖 指令地圖</button>
+  <button class="btn refresh" id="refreshAll" title="重新抓取任務狀態、用量、天氣和新聞">⟳ 全部重新整理</button>
   <div class="clock"><b id="clock">--:--</b><span id="date"></span></div>
 </header>
 <main>
@@ -516,6 +530,13 @@ svg .accent-s{stroke:var(--accent);transition:stroke .4s}
   </aside>
 </main>
 
+<div class="mapview" id="mapView" role="dialog" aria-label="Skills 指令地圖">
+  <div class="mapbox">
+    <div class="mapbar"><b>📖 Skills 指令地圖</b><a href="/skills-map" target="_blank" rel="noopener">在新分頁開啟 ↗</a><button class="btn" id="closeMap">關閉（Esc）</button></div>
+    <iframe id="mapFrame" title="Skills 指令地圖"></iframe>
+  </div>
+</div>
+
 <script>
 const PHASES = {
   idle:{name:'待命',color:'#8a93b2'}, thinking:{name:'思考中',color:'#a78bfa'}, reading:{name:'閱讀中',color:'#60a5fa'},
@@ -682,6 +703,27 @@ async function pollWeather(){ try { drawWeather(await (await fetch('/api/weather
 $('wxRefresh').onclick = async () => { const b = $('wxRefresh'); b.disabled = true; b.textContent = '更新中…';
   try { drawWeather(await (await fetch('/api/weather/refresh', {method:'POST'})).json()); } catch {} b.disabled = false; b.textContent = '重新整理'; };
 pollWeather(); setInterval(pollWeather, 10 * 60 * 1000);
+
+// ===== 指令地圖 =====
+function openMap(){ const f = $('mapFrame'); if (!f.src) f.src = '/skills-map'; $('mapView').classList.add('show'); }
+function closeMap(){ $('mapView').classList.remove('show'); }
+$('openMap').onclick = openMap; $('closeMap').onclick = closeMap;
+$('mapView').addEventListener('click', e => { if (e.target.id === 'mapView') closeMap(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('mapView').classList.contains('show')) closeMap(); });
+
+// ===== 全部重新整理 =====
+$('refreshAll').onclick = async () => {
+  const b = $('refreshAll'); b.disabled = true; b.textContent = '⟳ 更新中…';
+  const post = u => fetch(u, {method:'POST'}).then(r => r.json());
+  await Promise.allSettled([
+    poll(), pollUsage(),
+    post('/api/weather/refresh').then(drawWeather),
+    post('/api/news/refresh').then(drawNews),
+  ]);
+  b.disabled = false; b.textContent = '✓ 已更新';
+  say('全部更新好了！', 2500); poke();
+  setTimeout(() => { b.textContent = '⟳ 全部重新整理'; }, 2000);
+};
 
 // ===== 新聞 =====
 const safeLink = (a, url) => { if (/^https:\/\//.test(url)) { a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; } };
