@@ -15,7 +15,10 @@
 
 2. 複製 `.env.example` 成 `.env`，填入：
    - `APP_PASSWORD`：登入密碼（手機連進來要輸入）
-   - `ANTHROPIC_API_KEY`：Claude API 金鑰（到 Claude Console 申請；不填的話 AI 功能會停用，其他照常）
+   - `GEMINI_API_KEY`：Gemini API 金鑰（到 [Google AI Studio](https://aistudio.google.com/apikey) 免費申請）。有填就優先用 Gemini 的免費額度
+   - `GEMINI_MODEL`：選填，預設 `gemini-2.5-flash`
+   - `ANTHROPIC_API_KEY`：選填，Claude API 金鑰（需要在 Claude Console 儲值）。只有沒填 Gemini 金鑰時才會用
+   - 兩個都不填的話 AI 功能（截圖辨識、對話、新聞摘要）會停用，其他照常
    - `AI_MONTHLY_BUDGET_USD`：每月 AI 用量上限，預設 5 美元，超過就自動暫停 AI 功能
 
 3. 啟動：

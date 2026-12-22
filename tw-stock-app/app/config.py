@@ -29,6 +29,8 @@ class Settings:
     ai_monthly_budget_usd: float
     data_dir: Path
     secret_key: str
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.5-flash"
 
     @property
     def db_path(self) -> Path:
@@ -52,4 +54,6 @@ def load_settings(data_dir: Path | None = None, env_file: Path | None = ROOT / "
         ai_monthly_budget_usd=float(os.getenv("AI_MONTHLY_BUDGET_USD") or 5.0),
         data_dir=data_dir,
         secret_key=key,
+        gemini_api_key=os.getenv("GEMINI_API_KEY") or None,
+        gemini_model=os.getenv("GEMINI_MODEL") or "gemini-2.5-flash",
     )

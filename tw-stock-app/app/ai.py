@@ -32,15 +32,69 @@ def month_spend(conn) -> float:
     return conn.execute("select coalesce(sum(usd),0) from ai_usage where ts >= ?", (start,)).fetchone()[0]
 
 
+def _gemini_client(settings: Settings):
+    from google import genai
+    return genai.Client(api_key=settings.gemini_api_key)
+
+
+def _use_gemini(settings) -> bool:
+    # 有 Gemini 金鑰就優先用 Gemini（免費額度）；否則用 Claude
+    return bool(getattr(settings, "gemini_api_key", None))
+
+
 def _check(conn, settings):
-    if not settings.anthropic_api_key:
-        raise AIUnavailable("尚未設定 AI 金鑰（.env 的 ANTHROPIC_API_KEY），AI 功能暫停。")
+    if not _use_gemini(settings) and not settings.anthropic_api_key:
+        raise AIUnavailable("尚未設定 AI 金鑰（.env 的 GEMINI_API_KEY 或 ANTHROPIC_API_KEY），AI 功能暫停。")
     if month_spend(conn) >= settings.ai_monthly_budget_usd:
         raise AIUnavailable(f"本月 AI 用量已達上限 US${settings.ai_monthly_budget_usd:g}，AI 功能暫停到下個月。")
 
 
+def _strip_schema(x):
+    # Gemini 的 response_schema 不接受 additionalProperties
+    if isinstance(x, dict):
+        return {k: _strip_schema(v) for k, v in x.items() if k != "additionalProperties"}
+    if isinstance(x, list):
+        return [_strip_schema(v) for v in x]
+    return x
+
+
+def _call_gemini(conn, settings, kw):
+    from google.genai import types
+    contents = []
+    for m in kw["messages"]:
+        blocks = m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": m["content"]}]
+        parts = [types.Part.from_bytes(data=base64.b64decode(b["source"]["data"]), mime_type=b["source"]["media_type"])
+                 if b["type"] == "image" else types.Part.from_text(text=b["text"]) for b in blocks]
+        contents.append(types.Content(role="model" if m["role"] == "assistant" else "user", parts=parts))
+    cfg = dict(max_output_tokens=kw.get("max_tokens", 4000))
+    if kw.get("system"):
+        cfg["system_instruction"] = kw["system"]
+    fmt = (kw.get("output_config") or {}).get("format")
+    if fmt:
+        cfg.update(response_mime_type="application/json", response_schema=_strip_schema(fmt["schema"]))
+    model = settings.gemini_model
+    try:
+        r = _gemini_client(settings).models.generate_content(model=model, contents=contents,
+                                                             config=types.GenerateContentConfig(**cfg))
+    except Exception as e:
+        msg = str(e)
+        if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
+            raise AIUnavailable("Gemini 免費額度暫時用完了，請過一段時間（通常隔天）再試。") from e
+        if "API_KEY_INVALID" in msg or "API key not valid" in msg:
+            raise AIUnavailable("Gemini 金鑰無效，請到 Google AI Studio 重新產生並更新 .env 的 GEMINI_API_KEY。") from e
+        raise
+    u = r.usage_metadata
+    conn.execute("insert into ai_usage values(?,?,?,?,?)",
+                 (dt.datetime.now().isoformat(timespec="seconds"), model, getattr(u, "prompt_token_count", 0) or 0,
+                  getattr(u, "candidates_token_count", 0) or 0, 0.0))  # 免費額度，不計費
+    conn.commit()
+    return r.text or ""
+
+
 def _call(conn, settings, **kw):
     _check(conn, settings)
+    if _use_gemini(settings):
+        return _call_gemini(conn, settings, kw)
     model = kw["model"]
     extra = {}
     if model == VISION_MODEL:
