@@ -71,7 +71,7 @@ def _strip_schema(x):
 
 def _busy(msg: str) -> bool:
     m = msg.lower()
-    return "503" in msg or "UNAVAILABLE" in msg or "timed out" in m or "timeout" in m
+    return any(k in msg for k in ("503", "504", "UNAVAILABLE", "DEADLINE_EXCEEDED")) or "timed out" in m or "timeout" in m
 
 
 def _call_gemini(conn, settings, kw):

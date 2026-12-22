@@ -113,3 +113,17 @@ def test_gemini_timeout_gives_busy_message(env):
     fake.generate_content = slow
     with pytest.raises(ai.AIUnavailable, match="太多"):
         ai.summarize_news(conn, s, ["a"])
+
+
+def test_gemini_deadline_504_falls_back_to_lite(env):
+    conn, s, fake = env
+    seen = []
+
+    def gen(**kw):
+        seen.append(kw["model"])
+        if len(seen) == 1:
+            raise RuntimeError("504 DEADLINE_EXCEEDED Deadline expired")
+        return NS(text="ok", usage_metadata=NS(prompt_token_count=1, candidates_token_count=1))
+    fake.generate_content = gen
+    assert ai.summarize_news(conn, s, ["a"]) == "ok"
+    assert seen[1] == "gemini-flash-lite-latest"
