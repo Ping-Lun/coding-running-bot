@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登入｜持股助理</title><link rel="stylesheet" href="/static/app.css"></head>
+<body class="login">
+<form method="post" action="/login" class="card login-card">
+  <h1>持股助理</h1>
+  <label>密碼<input type="password" name="password" autocomplete="current-password" autofocus required></label>
+  {% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+  <button class="btn primary">登入</button>
+</form>
+<footer class="disclaimer">{{ DISCLAIMER }}</footer>
+</body></html>

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block main %}
+<h2>確認截圖辨識結果</h2>
+{% if error %}<p class="err">{{ error }}</p><a class="btn" href="/">返回持股</a>
+{% else %}
+<p class="hint">請逐列核對，可以直接修改。標示「？」的代號在行情資料中找不到，請確認。按「確認」才會寫入。</p>
+<form method="post" action="/holdings/import/confirm" class="card">
+  <table class="edit">
+    <thead><tr><th>代號</th><th>名稱</th><th>股數</th><th>成本</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr class="{{ 'uncertain' if r.uncertain }}">
+        <td><input name="code" value="{{ r.code }}" size="6">{% if r.uncertain %}<span title="查無此代號">？</span>{% endif %}</td>
+        <td><input name="name" value="{{ r.name }}" size="8"></td>
+        <td><input name="shares" type="number" value="{{ r.shares }}"></td>
+        <td><input name="cost" type="number" step="0.01" value="{{ r.cost }}"></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <fieldset class="mode">
+    <label><input type="radio" name="mode" value="replace" checked> 取代全部持股</label>
+    <label><input type="radio" name="mode" value="merge"> 合併（同代號覆蓋）</label>
+  </fieldset>
+  <button class="btn primary">確認寫入</button> <a class="btn" href="/">取消</a>
+</form>
+{% endif %}
+{% endblock %}

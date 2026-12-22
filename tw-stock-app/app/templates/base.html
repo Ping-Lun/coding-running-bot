@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>{% block title %}持股助理{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <span class="brand">持股助理</span>
+  <nav class="tabs" aria-label="主要分頁">
+    <a href="/" class="{{ 'on' if tab=='holdings' }}"><span class="ico">◧</span>持股</a>
+    <a href="/top5" class="{{ 'on' if tab=='top5' }}"><span class="ico">★</span>推薦</a>
+    <a href="/news" class="{{ 'on' if tab=='news' }}"><span class="ico">≡</span>新聞</a>
+    <a href="/search" class="{{ 'on' if tab=='search' }}"><span class="ico">⌕</span>搜尋</a>
+    <a href="/chat" class="{{ 'on' if tab=='chat' }}"><span class="ico">✎</span>對話</a>
+  </nav>
+</header>
+<main>
+  <p class="asof">資料日期 {{ as_of or '尚無資料（首次啟動會先回補歷史，約 10 分鐘）' }}</p>
+  {% block main %}{% endblock %}
+</main>
+<footer class="disclaimer">{{ DISCLAIMER }}</footer>
+<script src="/static/app.js" defer></script>
+</body>
+</html>

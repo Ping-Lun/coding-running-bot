@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block main %}
+<h2>今日主力股 Top 5 {% if date %}<small>{{ date }}</small>{% endif %}</h2>
+<p class="hint">法人買賣超 40%、量能放大 35%、融資融券 25%。放大倍數低於 1.5 倍且三大法人同步賣超者剔除；融資暴增且爆量收黑者列入風險觀察。</p>
+{% if not picks %}
+  {% if days < need %}<p class="empty">資料累積中（已有 {{ days }} 天，需要 {{ need }} 天）。</p>
+  {% else %}<p class="empty">今天的評分還沒算出來，收盤資料與融資融券公布後（約 21:30）會自動計算。</p>{% endif %}
+{% endif %}
+<ol class="list">
+{% for p in picks %}
+  <li class="card row">
+    <div class="row-head"><a class="name" href="/stock/{{ p.code }}"><b>{{ loop.index }}. {{ p.code }}</b> {{ p.name }}</a><span class="score">{{ p.total }}</span></div>
+    <ul class="reasons">{% for x in p.reasons %}<li>{{ x }}</li>{% endfor %}</ul>
+    {% if p.conflicts %}<p class="warn">⚠ {{ p.conflicts|join('、') }}</p>{% endif %}
+    <details><summary>分數與原始數值</summary>
+      <dl class="kv">
+        <dt>法人分數</dt><dd>{{ p.inst_score }}</dd><dt>量能分數</dt><dd>{{ p.vol_score }}</dd><dt>融資融券分數</dt><dd>{{ p.margin_score }}</dd>
+        <dt>量 / 5 日均量</dt><dd>{{ '%.2f'|format(p.raw.vol_mult5) }} 倍</dd><dt>量 / 20 日均量</dt><dd>{{ '%.2f'|format(p.raw.vol_mult20) }} 倍</dd>
+        <dt>外資</dt><dd>{{ '{:+,.0f}'.format(p.raw.foreign_net/1000) }} 張</dd><dt>投信</dt><dd>{{ '{:+,.0f}'.format(p.raw.trust_net/1000) }} 張</dd><dt>自營商</dt><dd>{{ '{:+,.0f}'.format(p.raw.dealer_net/1000) }} 張</dd>
+        <dt>法人連買</dt><dd>{{ p.raw.buy_streak }} 天</dd><dt>買超占量</dt><dd>{{ '%.1f%%'|format(p.raw.inst_ratio*100) }}</dd>
+        <dt>融資變化</dt><dd>{{ '%+.2f%%'|format(p.raw.margin_chg_pct*100) if p.raw.margin_chg_pct is not none else '未公布' }}</dd>
+        <dt>收盤 / 5 日線 / 20 日線</dt><dd>{{ p.raw.close }} / {{ '%.2f'|format(p.raw.ma5) }} / {{ '%.2f'|format(p.raw.ma20) }}</dd>
+      </dl>
+    </details>
+  </li>
+{% endfor %}
+</ol>
+{% if risks %}
+<h3>風險觀察（不列入推薦）</h3>
+<ul class="list">{% for p in risks %}<li class="card row"><a class="name" href="/stock/{{ p.code }}"><b>{{ p.code }}</b> {{ p.name }}</a><p class="warn">融資暴增且爆量收黑{% if p.conflicts %}；{{ p.conflicts|join('、') }}{% endif %}</p></li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

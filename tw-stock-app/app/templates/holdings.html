@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block main %}
+<section class="card total">
+  <div class="label">整體帳面損益</div>
+  <div class="big {{ s.pnl|tone }}">{{ s.pnl|int_signed }} <small>（{{ s.pnl_pct|pct }}）</small></div>
+  <div class="sub">市值 {{ '{:,.0f}'.format(s.total_value) }}・成本 {{ '{:,.0f}'.format(s.total_cost) }}・未計交易成本</div>
+  {% if s.missing %}<div class="warn">查無行情、未計入合計：{{ s.missing|join('、') }}</div>{% endif %}
+</section>
+
+<div class="actions">
+  <form method="post" action="/holdings/import/preview" enctype="multipart/form-data" class="upload">
+    <label class="btn primary">上傳庫存截圖<input type="file" name="image" accept="image/*" hidden data-autosubmit></label>
+  </form>
+  <button class="btn" data-toggle="#addform">手動新增</button>
+</div>
+
+<form method="post" action="/holdings" id="addform" class="card form" hidden>
+  <div class="grid">
+    <label>代號<input name="code" required inputmode="text" placeholder="2330"></label>
+    <label>股數<input name="shares" type="number" min="1" required placeholder="1000"></label>
+    <label>成本均價<input name="cost" type="number" step="0.01" min="0" required></label>
+    <label>停損價（選填）<input name="stop" type="number" step="0.01" min="0"></label>
+  </div>
+  <button class="btn primary">儲存</button>
+  <p class="hint">代號已存在時會覆蓋原本的股數與成本。</p>
+</form>
+
+{% if not s.rows %}
+<p class="empty">還沒有持股。上傳一張 e點成金「庫存」畫面截圖，或手動新增。</p>
+{% endif %}
+
+<ul class="list">
+{% for r in s.rows %}
+  <li class="card row">
+    <div class="row-head">
+      <a href="/stock/{{ r.code }}" class="name"><b>{{ r.code }}</b> {{ r.name }}</a>
+      {% if r.signal %}<span class="badge {{ r.signal.level }}">{{ r.signal.label }}</span>{% else %}<span class="badge insufficient">查無行情</span>{% endif %}
+    </div>
+    <div class="row-nums">
+      <span>{{ r.price if r.price is not none else '—' }} <small>{{ r.price_source }}</small></span>
+      <span class="{{ r.pnl|tone }}">{{ r.pnl|int_signed }}（{{ r.pnl_pct|pct }}）</span>
+    </div>
+    <div class="row-meta">{{ '{:,}'.format(r.shares) }} 股・成本 {{ r.cost }}{% if r.stop %}・停損 {{ r.stop }}{% endif %}</div>
+    {% if r.signal %}<ul class="reasons">{% for x in r.signal.reasons %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+    <form method="post" action="/holdings/{{ r.code }}/delete" class="del" data-confirm="刪除 {{ r.code }} {{ r.name }}？">
+      <button class="link">刪除</button>
+    </form>
+  </li>
+{% endfor %}
+</ul>
+{% endblock %}

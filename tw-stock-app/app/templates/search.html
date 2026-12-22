@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block main %}
+<form class="search" action="/search"><input name="q" value="{{ q }}" placeholder="代號或名稱，例如 2330、台積" autofocus><button class="btn primary">搜尋</button></form>
+{% if q and not hits %}<p class="empty">找不到「{{ q }}」。</p>{% endif %}
+<ul class="list">{% for h in hits %}<li class="card row"><a class="name" href="/stock/{{ h.code }}"><b>{{ h.code }}</b> {{ h.name }} <small>{{ '上市' if h.market=='tse' else '上櫃' }}</small></a></li>{% endfor %}</ul>
+{% endblock %}

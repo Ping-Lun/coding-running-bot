@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block main %}
+<div id="log" class="chatlog" aria-live="polite">
+  {% if not hist %}<p class="hint">可以問「我的持股現在怎樣？」「為什麼 2330 是留意？」，也可以附上截圖。AI 會參考你的持股、今日推薦與新聞。</p>{% endif %}
+  {% for m in hist %}<div class="msg {{ m.role }}">{{ m.content }}</div>{% endfor %}
+</div>
+<form id="chatform" class="chatbox" enctype="multipart/form-data">
+  <label class="btn icon" title="附上圖片">📎<input type="file" name="image" accept="image/*" hidden></label>
+  <textarea name="message" rows="1" placeholder="輸入問題…"></textarea>
+  <button class="btn primary">送出</button>
+</form>
+{% endblock %}

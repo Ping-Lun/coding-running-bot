@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block main %}
+<h2>股市新聞</h2>
+{% if summary %}<section class="card summary"><div class="label">AI 重點摘要（{{ summary.date }}）</div><p class="pre">{{ summary.text }}</p></section>
+{% else %}<p class="hint">尚無 AI 摘要（需要設定 AI 金鑰）。</p>{% endif %}
+{% if not items %}<p class="empty">還沒有新聞，系統每 2 小時更新一次。</p>{% endif %}
+<ul class="list news">
+{% for n in items %}<li><a href="{{ n.url }}" target="_blank" rel="noopener">{{ n.title }}</a><small>{{ n.source }}・{{ n.published[5:16].replace('T',' ') }}</small></li>{% endfor %}
+</ul>
+{% endblock %}

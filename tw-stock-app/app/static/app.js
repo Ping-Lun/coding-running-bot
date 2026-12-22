@@ -1,0 +1,29 @@
+document.querySelectorAll("[data-autosubmit]").forEach(i => i.addEventListener("change", () => {
+  if (i.files.length) { i.closest("label").textContent = "辨識中…"; i.form.submit(); }
+}));
+document.querySelectorAll("[data-toggle]").forEach(b => b.addEventListener("click", () => {
+  const t = document.querySelector(b.dataset.toggle); t.hidden = !t.hidden;
+}));
+document.querySelectorAll("form[data-confirm]").forEach(f => f.addEventListener("submit", e => {
+  if (!confirm(f.dataset.confirm)) e.preventDefault();
+}));
+const form = document.getElementById("chatform");
+if (form) {
+  const log = document.getElementById("log"), ta = form.message, file = form.image;
+  const add = (role, text) => { const d = document.createElement("div"); d.className = "msg " + role; d.textContent = text; log.appendChild(d); d.scrollIntoView({block: "end"}); return d; };
+  file.addEventListener("change", () => file.closest("label").classList.toggle("has", file.files.length > 0));
+  ta.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!ta.value.trim() && !file.files.length) return;
+    const fd = new FormData(form);
+    add("user", ta.value.trim() + (file.files.length ? "（附圖）" : ""));
+    const wait = add("assistant pending", "思考中…");
+    ta.value = ""; file.value = ""; file.closest("label").classList.remove("has");
+    try {
+      const r = await fetch("/chat", {method: "POST", body: fd});
+      wait.textContent = (await r.json()).reply; wait.classList.remove("pending");
+    } catch { wait.textContent = "連線失敗，請稍後再試。"; }
+  });
+  log.lastElementChild && log.lastElementChild.scrollIntoView({block: "end"});
+}

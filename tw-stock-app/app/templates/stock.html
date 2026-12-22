@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block main %}
+{% if not info %}<p class="empty">查無 {{ code }} 的行情資料。</p>{% else %}
+<section class="card">
+  <div class="row-head"><h2><b>{{ code }}</b> {{ info.name }}</h2><span class="badge {{ sig.level }}">{{ sig.label }}</span></div>
+  {% set chg = (last.close - prev.close) if prev else 0 %}
+  <div class="big {{ chg|tone }}">{{ last.close }} <small>{{ '%+.2f'|format(chg) }}（{{ (chg/prev.close if prev else 0)|pct }}）</small></div>
+  <div class="sub">收盤 {{ last.date }}{% if held %}・持有 {{ '{:,}'.format(held.shares) }} 股，成本 {{ held.cost }}{% else %}・燈號以收盤價當成本估算{% endif %}</div>
+  {{ chart|safe }}
+  <ul class="reasons">{% for x in sig.reasons %}<li>{{ x }}</li>{% endfor %}</ul>
+  {% if conflicts %}<p class="warn">⚠ {{ conflicts|join('、') }}</p>{% endif %}
+</section>
+{% if f %}
+<section class="card"><div class="label">評分用原始數值</div>
+<dl class="kv">
+  <dt>量 / 5 日均量</dt><dd>{{ '%.2f'|format(f.vol_mult5) }} 倍</dd><dt>量 / 20 日均量</dt><dd>{{ '%.2f'|format(f.vol_mult20) }} 倍</dd>
+  <dt>5 日線 / 20 日線</dt><dd>{{ '%.2f'|format(f.ma5) }} / {{ '%.2f'|format(f.ma20) }}</dd>
+  <dt>法人連買</dt><dd>{{ f.buy_streak }} 天</dd><dt>融資變化</dt><dd>{{ '%+.2f%%'|format(f.margin_chg_pct*100) if f.margin_chg_pct is not none else '未公布' }}</dd>
+</dl></section>
+{% endif %}
+<section class="card"><div class="label">近 10 日法人與融資融券</div>
+<div class="scroll"><table class="data">
+<thead><tr><th>日期</th><th>收盤</th><th>量(張)</th><th>外資</th><th>投信</th><th>自營</th><th>融資餘額</th><th>融券餘額</th></tr></thead>
+<tbody>{% for r in recent %}<tr><td>{{ r.date[5:] }}</td><td>{{ r.close }}</td><td>{{ '{:,.0f}'.format(r.volume/1000) }}</td>
+{% for v in (r.foreign_net, r.trust_net, r.dealer_net) %}<td class="{{ v|tone }}">{{ '{:+,.0f}'.format(v/1000) if v is not none else '—' }}</td>{% endfor %}
+<td>{{ '{:,.0f}'.format(r.margin_bal) if r.margin_bal is not none else '—' }}</td><td>{{ '{:,.0f}'.format(r.short_bal) if r.short_bal is not none else '—' }}</td></tr>{% endfor %}</tbody>
+</table></div><p class="hint">法人單位：張</p></section>
+{% endif %}
+{% endblock %}

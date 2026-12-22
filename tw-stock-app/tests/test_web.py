@@ -1,0 +1,123 @@
+import datetime as dt
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import ai, config, db, web
+from tests.factory import make
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    conn = db.connect(tmp_path / "t.db")
+    d0 = dt.date(2026, 11, 1)
+    for code, name in (("2330", "台積電"), ("2317", "鴻海")):
+        for i, r in enumerate(make(25, close=60.0)):
+            conn.execute("insert into daily_bar values(?,?,?,?,?,?,?,?,?,?)",
+                         ((d0 + dt.timedelta(days=i)).isoformat(), code, name, "tse", r.open, r.high, r.low, r.close,
+                          r.volume, r.value))
+    conn.commit()
+    s = config.Settings("secret-pw", None, 5.0, tmp_path, "k" * 64)
+    app = web.create_app(s, conn, quote_fn=lambda codes, m: {})
+    return TestClient(app), conn, s
+
+
+def login(c):
+    r = c.post("/login", data={"password": "secret-pw"}, follow_redirects=False)
+    assert r.status_code == 303
+    return c
+
+
+def test_redirects_when_logged_out(env):
+    c, *_ = env
+    r = c.get("/", follow_redirects=False)
+    assert r.status_code in (302, 303) and r.headers["location"].startswith("/login")
+
+
+def test_login_wrong_password(env):
+    c, *_ = env
+    r = c.post("/login", data={"password": "nope"}, follow_redirects=False)
+    assert r.status_code == 200 and "密碼錯誤" in r.text
+
+
+def test_login_lockout_after_5(env):
+    c, *_ = env
+    for _ in range(5):
+        c.post("/login", data={"password": "nope"})
+    r = c.post("/login", data={"password": "secret-pw"}, follow_redirects=False)
+    assert r.status_code == 200 and "稍後" in r.text
+
+
+def test_holdings_page_shows_signal_label(env):
+    c, conn, _ = env
+    login(c)
+    c.post("/holdings", data={"code": "2330", "shares": "100", "cost": "50", "stop": ""})
+    r = c.get("/")
+    assert "台積電" in r.text and "續抱" in r.text and "+1,000" in r.text
+
+
+def test_import_preview_does_not_write(env, monkeypatch):
+    c, conn, _ = env
+    login(c)
+    monkeypatch.setattr(ai, "parse_screenshot", lambda *a: [{"code": "2330", "name": "台積電", "shares": 1000,
+                                                              "cost": 55.0, "uncertain": False}])
+    r = c.post("/holdings/import/preview", files={"image": ("a.png", b"x", "image/png")})
+    assert r.status_code == 200 and 'value="2330"' in r.text
+    assert conn.execute("select count(*) from holdings").fetchone()[0] == 0
+
+
+def test_import_confirm_merge(env):
+    c, conn, _ = env
+    login(c)
+    c.post("/holdings", data={"code": "2317", "shares": "10", "cost": "5", "stop": ""})
+    c.post("/holdings/import/confirm", data={"mode": "merge", "code": ["2330"], "name": ["台積電"],
+                                             "shares": ["1000"], "cost": ["55"]})
+    codes = sorted(r[0] for r in conn.execute("select code from holdings"))
+    assert codes == ["2317", "2330"]
+
+
+def test_import_confirm_replace(env):
+    c, conn, _ = env
+    login(c)
+    c.post("/holdings", data={"code": "2317", "shares": "10", "cost": "5", "stop": ""})
+    c.post("/holdings/import/confirm", data={"mode": "replace", "code": ["2330"], "name": ["台積電"],
+                                             "shares": ["1000"], "cost": ["55"]})
+    assert [r[0] for r in conn.execute("select code from holdings")] == ["2330"]
+
+
+def test_chat_ai_unavailable_message(env):
+    c, *_ = env
+    login(c)
+    r = c.post("/chat", data={"message": "hi"})
+    assert r.status_code == 200 and "尚未設定 AI 金鑰" in r.json()["reply"]
+
+
+def test_search_by_name(env):
+    c, *_ = env
+    login(c)
+    r = c.get("/search", params={"q": "鴻"})
+    assert "/stock/2317" in r.text and "/stock/2330" not in r.text
+
+
+def test_stock_page(env):
+    c, *_ = env
+    login(c)
+    r = c.get("/stock/2330")
+    assert r.status_code == 200 and "<svg" in r.text and "台積電" in r.text
+
+
+def test_top5_accumulating(env):
+    c, conn, _ = env
+    login(c)
+    conn.execute("delete from daily_bar where date > '2026-11-10'")
+    conn.commit()
+    assert "資料累積中（已有 10 天" in c.get("/top5").text
+
+
+def test_disclaimer_on_every_page(env):
+    c, *_ = env
+    login(c)
+    for p in ("/", "/top5", "/news", "/search", "/chat", "/stock/2330"):
+        assert config.DISCLAIMER in c.get(p).text, p
+    assert config.DISCLAIMER in c.get("/login").text
