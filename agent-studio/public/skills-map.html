@@ -128,6 +128,7 @@ const CATS = {
   "Claude 設定":  "#8a6d5a",
   "瀏覽器與電腦": "#c2457a",
   "視覺化與小工具":"#3f9aa8",
+  "投資與交易":   "#4f7d2e",
   "其他":         "#888888"
 };
 const SRCS = ["專案本機", "使用者全域", "外掛 plugin", "命令列工具", "MCP 伺服器", "Anthropic 內建", "Claude Code 內建", "自訂"];
@@ -411,6 +412,38 @@ const BUILTIN = [
     usage:"先執行 ollama pull 模型名稱下載模型，再用 ollama run 聊天，或讓程式透過本機 API 呼叫。",
     examples:["ollama run gemma3","幫我寫一支 Python 程式呼叫本機的 Ollama"],
     note:"目前版本 0.23.0，最新版是 0.40.25。升級：關掉 Ollama 後執行 winget upgrade --id Ollama.Ollama -e。" },
+
+  // ---------- 投資與交易（只做分析研究，不會下單） ----------
+  { name:"AI Trading Analyst（trade 系列）", cmd:"/trade-analyze <股票代號>", cat:"投資與交易", src:"使用者全域",
+    desc:"用 5 個 agent 同時從技術面、基本面、市場情緒、風險、投資論點分析一檔股票，給 0 到 100 的綜合分數。",
+    usage:"打 /trade-analyze 加美股代號做完整分析；/trade-quick 是 60 秒快速版；/trade-compare 比較兩檔；/trade-report-pdf 產生 PDF 報告。其他還有 /trade-technical、/trade-fundamental、/trade-sentiment、/trade-risk、/trade-thesis、/trade-options、/trade-earnings、/trade-sector、/trade-screen、/trade-portfolio、/trade-watchlist。",
+    examples:["/trade-analyze NVDA","/trade-quick AAPL","/trade-compare AAPL MSFT"],
+    note:"來源 zubair-trabzada/ai-trading-claude，手動複製檔案安裝，沒有執行 install.sh。主要針對美股。" },
+  { name:"台股 MCP（twstock）", cmd:"直接用中文問台股問題", cat:"投資與交易", src:"MCP 伺服器",
+    desc:"查台灣證交所、櫃買中心、期交所、公開資訊觀測站等官方資料：即時報價、歷史股價、三大法人、融資融券、財報、月營收、股利、ETF 持股。",
+    usage:"不用打指令，直接問台股的問題，Claude 會自己呼叫對應的工具。日期一律用西元。",
+    examples:["分析台積電 2330 最近的走勢","外資這週買超最多的是哪些股票","0050 現在持有哪些股票"],
+    note:"來源 twjackysu/TWSEMCPServer，用作者架設的免費線上版，每天有使用量上限。" },
+  { name:"everything-claude-trading", cmd:"/everything-claude-trading:<指令>", cat:"投資與交易", src:"外掛 plugin",
+    desc:"量化交易工具包：策略設計、回測、部位大小、風險報告、壓力測試、選擇權、配對交易、加密貨幣分析，附 18 個專業 agent。",
+    usage:"常用指令：strategy（設計策略）、backtest（回測）、position-size（算部位大小）、risk-report（風險報告）、market-regime（判斷目前市場狀態）、options-analysis（選擇權）、macro-outlook（總經展望）。",
+    examples:["/everything-claude-trading:backtest","/everything-claude-trading:position-size","/everything-claude-trading:market-regime"],
+    note:"原作者的外掛設定檔格式有錯，所以包成本機版本安裝，位置在 C:\\Users\\evan9\\claude-plugins\\everything-claude-trading-local。" },
+  { name:"Anthropic 金融分析外掛", cmd:"/financial-analysis:dcf", cat:"投資與交易", src:"外掛 plugin",
+    desc:"Anthropic 官方的金融分析工具：DCF 估值、同業比較（comps）、財報分析、產業研究、投資論點、法說會前後分析。",
+    usage:"裝了 4 個：financial-analysis（/financial-analysis:dcf、/financial-analysis:comps、/financial-analysis:competitive-analysis）、equity-research（/equity-research:earnings、/equity-research:thesis、/equity-research:sector、/equity-research:screen）、market-researcher（產業研究）、earnings-reviewer（財報檢討）。",
+    examples:["/financial-analysis:dcf 幫台積電做 DCF 估值","/equity-research:earnings","/equity-research:sector 半導體"],
+    note:"來源 anthropics/financial-services。附帶的 FactSet、Morningstar、S&P 等資料連線要付費帳號，沒有也能用，Claude 會改用公開資料。其他給投資銀行、基金公司用的外掛沒裝。" },
+  { name:"Equibles（美股資料）", cmd:"/equibles:equibles-research", cat:"投資與交易", src:"外掛 plugin",
+    desc:"查美股的 SEC 財報、損益表、資產負債表、法說會逐字稿、內部人和國會議員交易、13F 機構持股、放空比例、選擇權。",
+    usage:"直接問美股公司的數據，Claude 會呼叫 Equibles。第一次使用前，要在終端機打 claude，再打 /mcp，選 equibles 登入。",
+    examples:["蘋果最近一季的營收和毛利率是多少","誰是 NVDA 最大的機構股東","特斯拉最近有哪些內部人賣股票"],
+    note:"來源 daniel3303/stock-market-mcp-server。免費帳號每天可以查 100 次。還沒登入。" },
+  { name:"FinPilot", cmd:"獨立程式（不是 Claude 指令）", cat:"投資與交易", src:"命令列工具",
+    desc:"台股和美股的量化分析平台：每天自動抓收盤資料、跑選股策略、透過 Telegram 機器人推播。",
+    usage:"放在 C:\\Users\\evan9\\FinPilot，Python 套件已經裝在裡面的 .venv。要跑起來，得先把 config 資料夾裡的設定填好 FinLab、FinMind、Telegram 的金鑰，再請 Claude 幫你啟動。",
+    examples:["幫我看 FinPilot 的 README 要怎麼設定","幫我用 FinPilot 跑 s01 策略回測"],
+    note:"來源 hu0937/FinPilot。有 5 個策略檔的檔名含 >，Windows 不接受，所以改成全形 ＞。金鑰還沒填。" },
 
   // ---------- Anthropic 內建 ----------
   { name:"deep-research", cmd:"/anthropic-skills:deep-research", cat:"研究與決策", src:"Anthropic 內建",
