@@ -50,7 +50,12 @@ def _call(conn, settings, **kw):
         extra["output_config"] = kw.pop("output_config")
     if extra:
         kw["extra_body"] = extra
-    r = _client(settings).messages.create(**kw)
+    try:
+        r = _client(settings).messages.create(**kw)
+    except Exception as e:
+        if "credit balance is too low" in str(e):
+            raise AIUnavailable("Claude API 額度不足：請到 Claude Console 的 Billing 頁面儲值（最低 US$5）後再試。") from e
+        raise
     pin, pout = PRICES.get(model, (2.0, 10.0))
     usd = r.usage.input_tokens * pin / 1e6 + r.usage.output_tokens * pout / 1e6
     conn.execute("insert into ai_usage values(?,?,?,?,?)",

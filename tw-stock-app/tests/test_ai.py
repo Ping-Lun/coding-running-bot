@@ -79,3 +79,13 @@ def test_chat_context_includes_holdings(env):
     system = fake.calls[0]["system"]
     assert "2330" in system and "非投資建議" in system
     assert [r["role"] for r in conn.execute("select role from chat order by id")] == ["user", "assistant"]
+
+
+def test_low_credit_becomes_clear_message(env, monkeypatch):
+    conn, s, fake = env
+
+    def boom(**kw):
+        raise RuntimeError("Error code: 400 - Your credit balance is too low to access the Anthropic API.")
+    fake.create = boom
+    with pytest.raises(ai.AIUnavailable, match="額度不足"):
+        ai.summarize_news(conn, s, ["a"])
