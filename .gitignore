@@ -12,7 +12,7 @@ venv/
 .DS_Store    # Mac 作業系統中的隱藏資料夾管理文件
 
 # Chainlit 暫存檔案
-.chainlit/.cache
+**/.chainlit/.cache
 .files/
 
 # 對話紀錄 JSON（含敏感對話內容）
