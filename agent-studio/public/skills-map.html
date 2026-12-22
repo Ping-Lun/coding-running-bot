@@ -25,7 +25,7 @@
   input[type=search]{flex:1;min-width:240px}
   button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink);
     border-radius:8px;padding:8px 14px}
-  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary{background:#a84e28;border-color:#a84e28;color:#fff}
   button:hover{filter:brightness(.97)}
   .layout{display:grid;grid-template-columns:280px 1fr;gap:24px}
   @media (max-width:860px){.layout{grid-template-columns:1fr}}
@@ -72,6 +72,15 @@
   .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);
     padding:8px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
   .toast.show{opacity:1}
+  /* token */
+  .tok{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .lvl{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:1px 8px;border-radius:999px;color:#fff;white-space:nowrap}
+  .dots{letter-spacing:1px}
+  .tokbox{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;background:var(--bg);border:1px solid var(--line);
+    border-radius:10px;padding:10px 14px;font-size:14px}
+  .tokbox b{font-variant-numeric:tabular-nums}
+  .side .hint{font-size:12px;color:var(--muted);margin:6px 0 0;line-height:1.5}
+  select#sort{min-width:170px}
 </style>
 </head>
 <body>
@@ -82,6 +91,12 @@
 <main>
   <div class="toolbar">
     <input type="search" id="q" placeholder="搜尋名稱、指令、說明…（例如：論文、PR、瀏覽器）">
+    <select id="sort" title="排序方式">
+      <option value="">預設排序</option>
+      <option value="run-desc">執行用量：重 → 輕</option>
+      <option value="run-asc">執行用量：輕 → 重</option>
+      <option value="load-desc">載入 token：多 → 少</option>
+    </select>
     <button class="primary" id="addBtn">＋ 新增 skill</button>
     <button id="exportBtn" title="把你自己新增的 skills 匯出成 JSON">匯出</button>
     <button id="importBtn" title="匯入先前匯出的 JSON">匯入</button>
@@ -94,6 +109,9 @@
         <div id="bars"></div>
         <h2 style="margin-top:16px">來源</h2>
         <div class="chips" id="srcChips"></div>
+        <h2 style="margin-top:16px">Token 用量</h2>
+        <div id="runBars"></div>
+        <p class="hint">「載入」是呼叫時讀進對話的說明檔大小，依本機檔案估算；「執行」是整個任務跑完的大概總量，會隨任務大小差很多，只能當參考。</p>
       </div>
     </aside>
     <section>
@@ -591,15 +609,96 @@ const BUILTIN = [
 ];
 
 /* ================================================================
+   Token 估算
+   格式："skill 名稱": [載入 token, 執行等級, "說明（選填）"]
+   載入 token：呼叫 skill 時讀進對話的 SKILL.md 大小。依 2026-12-22 本機檔案字數估算
+              （中文字約 1.2 token、英文約 3.6 個字元 1 token）。null 代表本機找不到檔案。
+   執行等級：整個任務跑完的大概總用量，見 RUN_LEVELS。只是量級，實際會隨任務大小變動。
+   新增 skill 時，在這裡加一行即可；沒加的會顯示「未估算」。
+   ================================================================ */
+const RUN_LEVELS = {
+  0: { label:"不耗用", range:"不花 Claude token", color:"#5f6b76" },
+  1: { label:"輕量",   range:"約 1 萬以下",       color:"#2f7a4b" },
+  2: { label:"中等",   range:"約 1–5 萬",         color:"#876a12" },
+  3: { label:"重量",   range:"約 5–20 萬",        color:"#a8531a" },
+  4: { label:"極重",   range:"20 萬以上",         color:"#a93226" }
+};
+const TOKENS = {
+  "find-skills":[1595,1], "personal-statement":[4168,2], "research-proposal":[5853,3,"會反覆撰寫、修改多個章節"],
+  "arena":[5278,4,"預設開 100 個 sub-agent，可能用掉數百萬 token；--quick 用 16 個也仍屬極重"],
+  "llm-council":[4347,3,"5 位顧問各自分析再互評，等於跑十多次分析"],
+  "zh-tw-writing":[12416,2,"說明檔本身就很大，另有參考檔與檢查腳本"],
+  "graphify":[14493,3,"說明檔很大，建知識圖譜要讀過大量檔案"],
+  "imagegen":[2113,2], "gpt-image-2":[3102,2],
+  "writing-humanizer":[2996,1], "tdd":[1005,3,"寫測試、實作、反覆跑測試"],
+  "diagnosing-bugs":[2405,3,"要大量讀程式碼並重現問題"], "prototype":[811,2],
+  "research":[220,3,"說明檔很小，但會讀很多網頁與文件"], "domain-modeling":[895,1], "codebase-design":[1685,1],
+  "code-review（mattpocock）":[1844,3,"兩個 sub-agent 平行審查"], "pr":[1140,1], "wizard":[1143,2],
+  "grilling":[565,2,"多輪問答，輪數越多越貴"], "writing-for-agents":[3022,1],
+  "brainstorming":[4219,2,"多輪討論"], "writing-plans":[2865,2], "executing-plans":[5071,3],
+  "subagent-driven-development":[5451,4,"每個任務都開一個 sub-agent，再加審查"],
+  "dispatching-parallel-agents":[1681,4,"同時開多個 sub-agent"],
+  "systematic-debugging":[2640,3], "test-driven-development":[2654,3],
+  "verification-before-completion":[999,1], "requesting-code-review":[825,3,"會開一個審查用的 sub-agent"],
+  "using-git-worktrees":[1889,1], "finishing-a-development-branch":[2146,1],
+  "writing-skills":[4638,3,"會用 sub-agent 測試 skill"],
+  "document-skills":[null,2,"docx／pdf／xlsx 約 2–3k，pptx 約 8k"],
+  "frontend-design":[2600,2], "canvas-design":[3315,2], "algorithmic-art":[5481,2], "theme-factory":[867,1],
+  "web-artifacts-builder":[853,3,"要建置多元件的網頁專案"], "webapp-testing":[1072,2],
+  "doc-coauthoring":[4393,3,"多輪共同撰寫"], "mcp-builder":[3081,3], "其他範例 skills":[null,2],
+  "MarkItDown":[null,1,"轉檔本身不花 token，轉出的內容讀進對話才算"],
+  "Chrome DevTools MCP":[null,2,"每次截圖或頁面快照約 1–3 千 token"],
+  "Playwright MCP":[null,2,"每次頁面快照約 1–3 千 token"],
+  "Figma":[null,2,"設計稿越大，讀進來的內容越多"],
+  "Higgsfield":[null,1,"生成在雲端進行，Claude 只花少量 token"],
+  "Apify":[null,2,"抓回的資料越多越貴，可用 limit 限制筆數"],
+  "Perplexity":[null,1,"research 模式回傳內容較長"],
+  "Vercel":[2508,2], "claude-hud":[693,1,"狀態列顯示本身不耗 token，只有設定時會用到"],
+  "ui-ux-pro-max":[5187,2], "impeccable":[2164,3,"包含設計、實作、多輪截圖檢查"],
+  "taste-skill":[null,2], "hyperframes":[2381,3,"影片要逐格檢查"], "Remotion":[853,3,"影片專案檔案多"],
+  "last30days":[8844,3,"要搜尋多個來源"], "humanizer":[6024,1],
+  "caveman":[1299,1,"啟用後回覆變短，反而能省 token"],
+  "GitHub CLI（gh）":[null,1], "Ollama":[null,0,"在你電腦上跑本機模型，不花 Claude token"],
+  "AI Trading Analyst（trade 系列）":[5478,4,"/trade-analyze 會同時開 5 個 sub-agent；/trade-quick 屬輕量"],
+  "台股 MCP（twstock）":[null,2,"回傳的資料表大時較貴"],
+  "everything-claude-trading":[null,3], "Anthropic 金融分析外掛":[13752,3,"以 dcf-model 為例，說明檔很大"],
+  "Equibles（美股資料）":[1070,2], "FinPilot":[null,0,"獨立程式，不用 Claude token"],
+  "deep-research":[null,4,"會調度多個研究 sub-agent"], "docs":[null,2],
+  "docx":[2067,2], "pdf":[2228,2], "pptx":[7825,3,"會產生並截圖檢查每一頁"], "xlsx":[2699,2], "google-workspace":[null,2],
+  "built-in-browser":[null,2,"每張截圖約 1–2 千 token"], "chrome-browser":[null,2,"每張截圖約 1–2 千 token"],
+  "computer-use":[null,3,"大量截圖，步驟多就很貴"], "skill-creator":[9163,3,"跑評測時會更多"],
+  "setup-claude":[null,2], "consolidate-memory":[null,1], "import-memory":[null,1], "explain-usage":[null,1],
+  "morning":[null,2], "android-widget-builder":[null,2], "iphone-widget-builder":[null,2], "dataviz":[null,2],
+  "code-review":[null,3,"依強度而定：low 約中等；max 和 ultra 會開很多 sub-agent，屬極重"],
+  "simplify":[null,2], "security-review":[null,3], "init":[null,2,"要掃過整個專案"], "run":[null,2],
+  "claude-api":[null,2], "ship":[null,3,"之後還會持續追蹤 PR 最多 7 天"], "steward":[null,3,"持續追蹤 PR 最多 7 天"],
+  "claude-approvals":[null,1], "eval-builder":[null,4,"會用 repo 歷史資料跑大量評測"],
+  "loop":[null,3,"每跑一次就算一次，次數越多越貴"], "schedule":[null,1,"設定本身便宜，但每次排程執行都會另外花用量"],
+  "update-config":[null,1], "keybindings-help":[null,1], "fewer-permission-prompts":[null,2,"要掃描過去的對話紀錄"],
+  "plugin-authoring":[null,2]
+};
+const fmtK = n => n == null || n === "" ? "—" : n >= 1000 ? (n/1000).toFixed(1) + "k" : String(n);
+const withTok = s => {
+  const t = TOKENS[s.name] || [];
+  const run = s.run !== undefined && s.run !== "" ? +s.run : t[1];
+  return {...s, load: s.load !== undefined && s.load !== "" ? +s.load : t[0], run, tokNote: s.tokNote || t[2]};
+};
+const lvlBadge = run => {
+  const L = RUN_LEVELS[run];
+  if (!L) return `<span class="lvl" style="background:#6b6862">未估算</span>`;
+  return `<span class="lvl" style="background:${L.color}" title="${L.range}"><span class="dots">${"●".repeat(run)}${"○".repeat(4-run)}</span>${L.label}</span>`;
+};
+
+/* ================================================================
    以下為程式邏輯，一般不需要修改
    ================================================================ */
 const LS_KEY = "skills-map-custom-v1";
 const loadCustom = () => { try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch { return []; } };
 const saveCustom = list => localStorage.setItem(LS_KEY, JSON.stringify(list));
 let custom = loadCustom();
-const allSkills = () => [...BUILTIN.map(s => ({...s, builtin:true})), ...custom.map((s,i) => ({...s, builtin:false, idx:i}))];
+const allSkills = () => [...BUILTIN.map(s => withTok({...s, builtin:true})), ...custom.map((s,i) => withTok({...s, builtin:false, idx:i}))];
 
-let state = { q:"", cat:null, src:null };
+let state = { q:"", cat:null, src:null, run:null, sort:"" };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const color = cat => CATS[cat] || CATS["其他"];
@@ -607,6 +706,7 @@ const color = cat => CATS[cat] || CATS["其他"];
 function matches(s){
   if (state.cat && s.cat !== state.cat) return false;
   if (state.src && s.src !== state.src) return false;
+  if (state.run !== null && String(s.run ?? "x") !== state.run) return false;
   if (!state.q) return true;
   const hay = [s.name, s.cmd, s.cat, s.src, s.desc, s.usage, s.note, ...(s.examples||[])].join(" ").toLowerCase();
   return state.q.toLowerCase().split(/\s+/).every(w => hay.includes(w));
@@ -635,8 +735,27 @@ function renderSrc(){
   $("srcChips").querySelectorAll(".chip").forEach(el => el.onclick = () => { state.src = el.dataset.src || null; render(); });
 }
 
+function renderRunBars(){
+  const list = allSkills().filter(s => (!state.src || s.src === state.src) && (!state.cat || s.cat === state.cat));
+  const counts = {};
+  list.forEach(s => { const k = RUN_LEVELS[s.run] ? String(s.run) : "x"; counts[k] = (counts[k]||0) + 1; });
+  const keys = [...Object.keys(RUN_LEVELS), "x"].filter(k => counts[k]);
+  const max = Math.max(1, ...Object.values(counts));
+  $("runBars").innerHTML =
+    `<div class="bar ${state.run===null?"active":""}" data-run=""><span class="lbl">全部</span><span class="num">${list.length}</span></div>` +
+    keys.map(k => { const L = RUN_LEVELS[k] || {label:"未估算", range:"", color:"#aaa"};
+      return `<div class="bar ${state.run===k?"active":""}" data-run="${k}">
+      <span class="lbl">${L.label}<span style="color:var(--muted);font-size:12px"> ${L.range}</span></span><span class="num">${counts[k]}</span>
+      <div class="track"><div class="fill" style="width:${counts[k]/max*100}%;background:${L.color}"></div></div></div>`; }).join("");
+  $("runBars").querySelectorAll(".bar").forEach(el => el.onclick = () => { state.run = el.dataset.run === "" ? null : el.dataset.run; render(); });
+}
+
 function renderGrid(){
   const list = allSkills().filter(matches);
+  const num = (v, d) => v == null || isNaN(v) ? d : v;
+  if (state.sort === "run-desc") list.sort((a,b) => num(b.run,-1) - num(a.run,-1) || num(b.load,0) - num(a.load,0));
+  if (state.sort === "run-asc")  list.sort((a,b) => num(a.run,9) - num(b.run,9) || num(a.load,0) - num(b.load,0));
+  if (state.sort === "load-desc") list.sort((a,b) => num(b.load,-1) - num(a.load,-1));
   $("count").textContent = `顯示 ${list.length} 個 skill（共 ${allSkills().length} 個，其中 ${custom.length} 個為你自訂）`;
   if (!list.length){ $("grid").innerHTML = `<div class="empty">找不到符合的 skill。</div>`; return; }
   $("grid").innerHTML = list.map(s => `
@@ -644,6 +763,7 @@ function renderGrid(){
       <div class="name">${esc(s.name)}</div>
       <code>${esc(s.cmd)}</code>
       <div class="desc">${esc(s.desc)}</div>
+      <div class="tok">${lvlBadge(s.run)}<span title="呼叫時載入的說明檔大小">載入 ${fmtK(s.load)}</span></div>
       <div class="meta"><span class="tag" style="border-color:${color(s.cat)};color:${color(s.cat)}">${esc(s.cat)}</span>
         <span class="tag ${s.builtin?"":"mine"}">${esc(s.src)}</span></div>
     </div>`).join("");
@@ -652,7 +772,7 @@ function renderGrid(){
 
 function getByKey(key){
   const [t,i] = key.split(":");
-  return t === "b" ? {...BUILTIN[+i], builtin:true} : {...custom[+i], builtin:false, idx:+i};
+  return withTok(t === "b" ? {...BUILTIN[+i], builtin:true} : {...custom[+i], builtin:false, idx:+i});
 }
 
 function openDetail(key){
@@ -667,6 +787,12 @@ function openDetail(key){
       <h4>使用方法</h4><p>${esc(s.usage || "（未填寫）")}</p>
       ${s.examples && s.examples.length ? `<h4>範例說法</h4><ul>${s.examples.map(e=>`<li>${esc(e)}</li>`).join("")}</ul>` : ""}
       ${s.note ? `<h4>注意</h4><p>${esc(s.note)}</p>` : ""}
+      <h4>Token 用量（估算）</h4>
+      <div class="tokbox">
+        <span>執行用量</span><span>${lvlBadge(s.run)} <span style="color:var(--muted)">${esc(RUN_LEVELS[s.run]?.range || "")}</span></span>
+        <span>載入說明檔</span><span><b>${s.load == null || isNaN(s.load) ? "本機找不到檔案" : "約 " + Number(s.load).toLocaleString() + " token"}</b></span>
+        ${s.tokNote ? `<span>備註</span><span>${esc(s.tokNote)}</span>` : ""}
+      </div>
       <p style="color:var(--muted);font-size:12.5px;margin-top:18px">提示：直接輸入指令，或用一般句子描述需求，Claude 都會自動判斷要不要使用這個 skill。</p>
     </div>
     <div class="actions">
@@ -704,6 +830,11 @@ function openForm(idx){
       <label>使用方法</label><textarea name="usage">${esc(s.usage)}</textarea>
       <label>範例說法（一行一個）</label><textarea name="examples">${esc((s.examples||[]).join("\n"))}</textarea>
       <label>注意事項（選填）</label><input name="note" value="${esc(s.note)}">
+      <label>執行用量（選填）</label>
+      <select name="run"><option value="">未估算</option>${Object.entries(RUN_LEVELS).map(([k,L]) =>
+        `<option value="${k}" ${String(s.run)===k?"selected":""}>${L.label}（${L.range}）</option>`).join("")}</select>
+      <label>載入 token（選填，SKILL.md 大小）</label><input name="load" type="number" min="0" value="${esc(s.load)}" placeholder="例如：2500">
+      <label>用量備註（選填）</label><input name="tokNote" value="${esc(s.tokNote)}" placeholder="例如：會開多個 sub-agent">
     </form>
     <div class="actions"><button id="cancelBtn">取消</button><button class="primary" id="saveBtn">儲存</button></div>`;
   dlg.querySelector("#cancelBtn").onclick = () => dlg.close();
@@ -713,6 +844,7 @@ function openForm(idx){
     const d = Object.fromEntries(new FormData(f));
     const item = { name:d.name.trim(), cmd:d.cmd.trim(), cat:d.cat.trim()||"其他", src:d.src.trim()||"自訂",
       desc:d.desc.trim(), usage:d.usage.trim(), note:d.note.trim(),
+      run:d.run, load:d.load, tokNote:d.tokNote.trim(),
       examples:d.examples.split("\n").map(x=>x.trim()).filter(Boolean) };
     if (editing) custom[idx] = item; else custom.push(item);
     saveCustom(custom); dlg.close(); render(); toast(editing ? "已更新" : "已新增");
@@ -728,9 +860,10 @@ function toast(msg){
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 1600);
 }
 
-function render(){ renderBars(); renderSrc(); renderGrid(); }
+function render(){ renderBars(); renderSrc(); renderRunBars(); renderGrid(); }
 
 $("q").oninput = e => { state.q = e.target.value.trim(); renderGrid(); };
+$("sort").onchange = e => { state.sort = e.target.value; renderGrid(); };
 $("addBtn").onclick = () => openForm();
 $("exportBtn").onclick = () => {
   if (!custom.length) return toast("目前沒有自訂的 skill 可以匯出");
