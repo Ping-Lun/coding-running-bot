@@ -671,9 +671,9 @@ function drawUsage(){
     $(rs).textContent = w.resetsAt ? dt(w.resetsAt) + ' 重置（' + left(w.resetsAt - Date.now()) + '）' : (w.reset ? '已重置' : '');
   };
   set('fiveHour', 'r5', 'u5', 'u5r'); set('sevenDay', 'r7', 'u7', 'u7r');
-  $('usageAge').textContent = u ? '更新於 ' + dt(u.updatedAt) : '';
-  $('usageNote').textContent = u ? '數字來自 Claude Code 狀態列，你在終端機用 Claude Code 時會自動更新。'
-    : '還沒拿到用量。在終端機開 Claude Code 對話一次，這裡就會出現 5 小時與 7 天額度和重置時間。';
+  $('usageAge').textContent = u ? '更新於 ' + ago(u.updatedAt) : '';
+  $('usageNote').textContent = u ? '你每次丟任務給 Claude 時會自動更新（最多 10 分鐘更新一次）。'
+    : '還沒拿到用量。丟一個任務給 Claude，這裡就會出現 5 小時與 7 天額度和重置時間。';
 }
 async function pollUsage(){ try { usage = await (await fetch('/api/usage', {cache:'no-store'})).json(); $('chatMode').textContent = usage.ai ? 'AI 模式' : '離線模式'; } catch {} drawUsage(); }
 pollUsage(); setInterval(pollUsage, 15000); setInterval(drawUsage, 30000);

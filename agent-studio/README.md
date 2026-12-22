@@ -28,7 +28,7 @@
   ```
 
   聊天內容、目前動作和用量會送到 Google 的 Gemini 產生回覆。
-- **Claude 用量**：5 小時與 7 天額度的百分比和重置時間。資料來自 Claude Code 的狀態列（`statusline.js`），要在終端機用 Claude Code 跑過一次才會出現。桌面 App 的 Code 分頁不一定會執行狀態列。
+- **Claude 用量**：5 小時與 7 天額度的百分比和重置時間。終端機的 Claude Code 由狀態列（`statusline.js`）隨時更新；桌面 App 的 Code 分頁不給 hook 用量，所以用量超過 10 分鐘沒更新時，`hook.js` 會在你送出任務時請那次的 Claude 用內建 `get_usage` 查一次，再用 `set-usage.js` 寫回來。Claude 沒在工作時數字不會動，卡片上會顯示「更新於 X 分前」。
 - **上方按鈕**：「📖 指令地圖」打開 Skills 指令地圖（`public/skills-map.html`，也可以直接開 <http://localhost:7777/skills-map>），按 Esc 關閉；「⟳ 全部重新整理」一次重抓任務狀態、用量、天氣和新聞。
 - **天氣**：中央氣象署開放資料，顯示各縣市現在氣溫（測站觀測）、今明 36 小時的天氣、最低／最高溫和降雨機率，每 30 分鐘更新。需要你自己的氣象署授權碼（到 <https://opendata.cwa.gov.tw> 註冊會員取得），和要看的縣市，都放在 config.json：
 

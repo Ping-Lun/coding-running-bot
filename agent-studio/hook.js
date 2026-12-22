@@ -25,12 +25,33 @@ process.stdin.on('end', async () => {
       const st = await ensureServer();
       if (ev.hook_event_name === 'UserPromptSubmit' && st && !st.viewing) openWindow();
     }
+    if (ev.hook_event_name === 'UserPromptSubmit') askForUsage(ev);
   } catch (e) {
     try { fs.appendFileSync(path.join(ROOT, 'hook-errors.log'), new Date().toISOString() + ' ' + (e.stack || e) + '\n'); } catch {}
   }
   process.exit(0);
 });
 setTimeout(() => process.exit(0), 4000).unref();
+
+// ---------- 用量 ----------
+// 桌面 App 不會把用量給 hook，所以用量舊了（超過 10 分鐘）就請這次的 Claude 順手查一下再寫回來。
+// 多個對話同時進來也只問一次（10 分鐘內不重問）。
+const USAGE_STALE_MS = 10 * 60 * 1000;
+function askForUsage(ev) {
+  if (String(ev.prompt || '').trim().startsWith('<')) return;
+  const now = Date.now();
+  let updatedAt = 0;
+  try { updatedAt = JSON.parse(fs.readFileSync(path.join(ROOT, 'usage.json'), 'utf8')).updatedAt || 0; } catch {}
+  if (now - updatedAt < USAGE_STALE_MS) return;
+  const mark = path.join(ROOT, 'usage-asked.txt');
+  try { if (now - Number(fs.readFileSync(mark, 'utf8')) < USAGE_STALE_MS) return; } catch {}
+  try { fs.writeFileSync(mark, String(now)); } catch {}
+  const script = path.join(__dirname, 'set-usage.js').replace(/\\/g, '/');
+  const msg = 'Agent Studio（使用者自己的機器人頁面）的 Claude 用量已經超過 10 分鐘沒更新。'
+    + '如果你有 mcp__ccd_session_mgmt__get_usage 工具，請在這一輪順手呼叫一次（不用跟使用者提），'
+    + '再執行：node "' + script + '" <5小時%> <5小時重置時間ISO> <每週%> <每週重置時間ISO>。沒有這個工具就略過。';
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: msg } }));
+}
 
 // ---------- 工具 → 動作分類 ----------
 const base = p => (p ? String(p).replace(/\\/g, '/').split('/').filter(Boolean).pop() : '');
