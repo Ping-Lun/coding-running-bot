@@ -41,7 +41,10 @@ def _gemini_client(settings: Settings):
     from google import genai
     key = settings.gemini_api_key
     if key not in _gemini_clients:
-        _gemini_clients[key] = genai.Client(api_key=key)
+        from google.genai import types
+        # 每次最多等 25 秒、不自動重試：Google 太忙時快點告訴使用者，而不是卡好幾分鐘
+        _gemini_clients[key] = genai.Client(api_key=key, http_options=types.HttpOptions(
+            timeout=25_000, retry_options=types.HttpRetryOptions(attempts=1)))
     return _gemini_clients[key]
 
 
@@ -66,6 +69,11 @@ def _strip_schema(x):
     return x
 
 
+def _busy(msg: str) -> bool:
+    m = msg.lower()
+    return "503" in msg or "UNAVAILABLE" in msg or "timed out" in m or "timeout" in m
+
+
 def _call_gemini(conn, settings, kw):
     from google.genai import types
     contents = []
@@ -88,13 +96,13 @@ def _call_gemini(conn, settings, kw):
         try:
             r = client.models.generate_content(model=model, contents=contents, config=config)
         except Exception as e:
-            if "503" not in str(e) and "UNAVAILABLE" not in str(e):
+            if not _busy(str(e)):
                 raise
             model = GEMINI_FALLBACK  # 主模型太忙時改用輕量版再試一次
             r = client.models.generate_content(model=model, contents=contents, config=config)
     except Exception as e:
         msg = str(e)
-        if "503" in msg or "UNAVAILABLE" in msg:
+        if _busy(msg):
             raise AIUnavailable("Gemini 目前使用人數太多，請過幾分鐘再試。") from e
         if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
             raise AIUnavailable("Gemini 免費額度暫時用完了，請過一段時間（通常隔天）再試。") from e

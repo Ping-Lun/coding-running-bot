@@ -66,7 +66,7 @@ def test_gemini_client_is_kept_and_reused(monkeypatch, tmp_path):
     from google import genai
     import importlib
     made = []
-    monkeypatch.setattr(genai, "Client", lambda api_key: made.append(api_key) or NS(key=api_key))
+    monkeypatch.setattr(genai, "Client", lambda api_key, **kw: made.append(api_key) or NS(key=api_key))
     real = importlib.reload(ai)
     s = config.Settings("pw", None, 5.0, tmp_path, "x" * 64, gemini_api_key="k1")
     a, b = real._gemini_client(s), real._gemini_client(s)
@@ -92,3 +92,24 @@ def test_gemini_gets_room_for_thinking(env):
     fake.text = "x"
     ai.summarize_news(conn, s, ["a"])
     assert fake.calls[0]["config"].max_output_tokens >= 8000
+
+
+def test_gemini_client_has_short_timeout_and_no_retry_storm(monkeypatch, tmp_path):
+    from google import genai
+    seen = {}
+    monkeypatch.setattr(genai, "Client", lambda api_key, http_options=None: seen.update(o=http_options) or NS())
+    ai._gemini_clients.clear()
+    ai._gemini_client(config.Settings("pw", None, 5.0, tmp_path, "x" * 64, gemini_api_key="k-timeout"))
+    o = seen["o"]
+    assert o is not None and o.timeout <= 30_000
+    assert o.retry_options.attempts == 1
+
+
+def test_gemini_timeout_gives_busy_message(env):
+    conn, s, fake = env
+
+    def slow(**kw):
+        raise RuntimeError("ReadTimeout: The read operation timed out")
+    fake.generate_content = slow
+    with pytest.raises(ai.AIUnavailable, match="太多"):
+        ai.summarize_news(conn, s, ["a"])
