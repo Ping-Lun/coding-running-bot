@@ -1,0 +1,156 @@
+"""Claude：讀截圖、新聞摘要、對話。燈號與分數不經過這裡。"""
+import base64
+import datetime as dt
+import json
+import logging
+
+from . import holdings, ingest
+from .config import Settings
+from .sources import quotes
+
+log = logging.getLogger(__name__)
+
+VISION_MODEL = "claude-sonnet-5-5"
+SUMMARY_MODEL = "claude-haiku-5-5"
+# 每百萬 token 美元單價（input, output）。2026-12-22 依 Claude API 官方定價表填入。
+PRICES = {"claude-sonnet-5-5": (2.00, 10.00), "claude-haiku-5-5": (0.10, 0.50)}
+# 安裝的 SDK 版本可能較舊，新參數一律用 extra_body 傳，任何版本都能送。
+_FALLBACK = dict(extra_headers={"anthropic-beta": "server-side-fallback-2026-07-01"})
+
+
+class AIUnavailable(Exception):
+    pass
+
+
+def _client(settings: Settings):
+    import anthropic
+    return anthropic.Anthropic(api_key=settings.anthropic_api_key)
+
+
+def month_spend(conn) -> float:
+    start = dt.date.today().replace(day=1).isoformat()
+    return conn.execute("select coalesce(sum(usd),0) from ai_usage where ts >= ?", (start,)).fetchone()[0]
+
+
+def _check(conn, settings):
+    if not settings.anthropic_api_key:
+        raise AIUnavailable("尚未設定 AI 金鑰（.env 的 ANTHROPIC_API_KEY），AI 功能暫停。")
+    if month_spend(conn) >= settings.ai_monthly_budget_usd:
+        raise AIUnavailable(f"本月 AI 用量已達上限 US${settings.ai_monthly_budget_usd:g}，AI 功能暫停到下個月。")
+
+
+def _call(conn, settings, **kw):
+    _check(conn, settings)
+    model = kw["model"]
+    extra = {}
+    if model == VISION_MODEL:
+        kw.update(_FALLBACK)
+        extra["fallbacks"] = "default"
+    if "output_config" in kw:
+        extra["output_config"] = kw.pop("output_config")
+    if extra:
+        kw["extra_body"] = extra
+    r = _client(settings).messages.create(**kw)
+    pin, pout = PRICES.get(model, (2.0, 10.0))
+    usd = r.usage.input_tokens * pin / 1e6 + r.usage.output_tokens * pout / 1e6
+    conn.execute("insert into ai_usage values(?,?,?,?,?)",
+                 (dt.datetime.now().isoformat(timespec="seconds"), model, r.usage.input_tokens, r.usage.output_tokens, usd))
+    conn.commit()
+    if r.stop_reason == "refusal":
+        raise AIUnavailable("AI 拒絕回答這個請求。")
+    return "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
+
+
+SCREENSHOT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "is_holdings": {"type": "boolean"},
+        "rows": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"code": {"type": "string"}, "name": {"type": "string"},
+                           "shares": {"type": "integer"}, "cost": {"type": "number"}},
+            "required": ["code", "name", "shares", "cost"], "additionalProperties": False}},
+    },
+    "required": ["is_holdings", "rows"], "additionalProperties": False,
+}
+
+SCREENSHOT_PROMPT = """這是台灣企銀「e點成金」App 的畫面截圖。如果是「庫存」或「庫存損益」畫面，請把每一檔持股讀出來：
+- code：股票代號（4 到 6 碼，ETF 可能是 00 開頭或帶英文字母）
+- name：股票名稱
+- shares：庫存股數（整數；畫面若以「張」表示，1 張 = 1000 股）
+- cost：成本均價（每股，元）；畫面只有總成本時，用總成本 ÷ 股數
+看不清楚的欄位用最合理的讀法，不要編造畫面上沒有的股票。
+如果這不是庫存畫面，is_holdings 填 false、rows 填空陣列。"""
+
+
+def parse_screenshot(conn, settings, image_bytes: bytes, media_type: str) -> list[dict]:
+    text = _call(conn, settings, model=VISION_MODEL, max_tokens=4000,
+                 output_config={"format": {"type": "json_schema", "schema": SCREENSHOT_SCHEMA}},
+                 messages=[{"role": "user", "content": [
+                     {"type": "image", "source": {"type": "base64", "media_type": media_type,
+                                                  "data": base64.b64encode(image_bytes).decode()}},
+                     {"type": "text", "text": SCREENSHOT_PROMPT}]}])
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        log.warning("截圖辨識回傳不是 JSON：%s", text[:200])
+        return []
+    if not data.get("is_holdings"):
+        return []
+    known = ingest.all_codes(conn)
+    return [{"code": str(r["code"]).strip(), "name": r["name"], "shares": int(r["shares"]), "cost": float(r["cost"]),
+             "uncertain": str(r["code"]).strip() not in known} for r in data.get("rows", [])]
+
+
+def summarize_news(conn, settings, titles: list[str]) -> str:
+    return _call(conn, settings, model=SUMMARY_MODEL, max_tokens=1000,
+                 system="你是台股新聞編輯。用繁體中文寫 3 到 5 行重點，每行一句，只根據提供的標題，不加入標題以外的資訊，不給投資建議。",
+                 messages=[{"role": "user", "content": "今天的台股新聞標題：\n" + "\n".join(f"- {t}" for t in titles)}]).strip()
+
+
+def _context(conn, quote_fn) -> str:
+    s = holdings.summary(conn, quote_fn=quote_fn)
+    lines = [f"資料日期：{s['as_of']}", f"整體帳面損益：{s['pnl']:+,} 元（{s['pnl_pct']:+.1%}），未計交易成本", "持股："]
+    for r in s["rows"]:
+        if r["price"] is None:
+            lines.append(f"- {r['code']} {r['name']}：查無行情")
+            continue
+        lines.append(f"- {r['code']} {r['name']}：{r['shares']} 股，成本 {r['cost']:g}，現價 {r['price']:g}（{r['price_source']}），"
+                     f"損益 {r['pnl']:+,} 元（{r['pnl_pct']:+.1%}），燈號「{r['signal'].label}」：{'；'.join(r['signal'].reasons)}")
+    top = conn.execute("select code, payload from top5 where kind='pick' and date=(select max(date) from top5) order by rank").fetchall()
+    if top:
+        lines.append("今日規則選出的主力股 Top 5：")
+        for t in top:
+            p = json.loads(t["payload"])
+            lines.append(f"- {p['code']} {p['name']} 總分 {p['total']}：{'；'.join(p['reasons'])}"
+                         + (f"（警示：{'、'.join(p['conflicts'])}）" if p["conflicts"] else ""))
+    news = [r[0] for r in conn.execute("select title from news order by published desc limit 20")]
+    if news:
+        lines.append("近期新聞標題：" + "；".join(news))
+    return "\n".join(lines)
+
+
+CHAT_RULES = """你是使用者的台股持股助理，用繁體中文回答。
+規則：只根據下面提供的數據回答，引用具體數字；燈號是程式規則算出的，你負責解釋，不要自己改判；
+不保證任何報酬，不叫使用者買或賣，只說明數據顯示什麼、有哪些風險；資料沒有的就說沒有。
+回答最後一行固定寫「以上為規則運算結果與數據整理，非投資建議」。"""
+
+
+def chat(conn, settings, message: str, image: tuple[bytes, str] | None = None, *, quote_fn=quotes.realtime) -> str:
+    _check(conn, settings)
+    system = CHAT_RULES + "\n\n" + _context(conn, quote_fn)
+    hist = [{"role": r["role"], "content": r["content"]}
+            for r in reversed(conn.execute("select role, content from chat order by id desc limit 10").fetchall())]
+    if hist and hist[0]["role"] == "assistant":
+        hist = hist[1:]
+    content = [{"type": "text", "text": message}]
+    if image:
+        content.insert(0, {"type": "image", "source": {"type": "base64", "media_type": image[1],
+                                                       "data": base64.b64encode(image[0]).decode()}})
+    reply = _call(conn, settings, model=VISION_MODEL, max_tokens=4000, system=system,
+                  messages=hist + [{"role": "user", "content": content}])
+    now = dt.datetime.now().isoformat(timespec="seconds")
+    conn.execute("insert into chat(ts, role, content) values(?,?,?)", (now, "user", message + ("（附圖）" if image else "")))
+    conn.execute("insert into chat(ts, role, content) values(?,?,?)", (now, "assistant", reply))
+    conn.commit()
+    return reply
