@@ -121,3 +121,30 @@ def test_disclaimer_on_every_page(env):
     for p in ("/", "/top5", "/news", "/search", "/chat", "/stock/2330"):
         assert config.DISCLAIMER in c.get(p).text, p
     assert config.DISCLAIMER in c.get("/login").text
+
+
+def test_import_preview_api_error_is_friendly(env, monkeypatch):
+    c, *_ = env
+    login(c)
+
+    def boom(*a):
+        raise RuntimeError("401")
+    monkeypatch.setattr(ai, "parse_screenshot", boom)
+    r = c.post("/holdings/import/preview", files={"image": ("a.png", b"x", "image/png")})
+    assert r.status_code == 200 and "辨識失敗" in r.text
+
+
+def test_import_defaults_to_merge(env, monkeypatch):
+    c, *_ = env
+    login(c)
+    monkeypatch.setattr(ai, "parse_screenshot", lambda *a: [{"code": "2330", "name": "台積電", "shares": 1,
+                                                              "cost": 1.0, "uncertain": False}])
+    r = c.post("/holdings/import/preview", files={"image": ("a.png", b"x", "image/png")})
+    assert 'value="merge" checked' in r.text
+
+
+def test_password_change_invalidates_session(env):
+    c, conn, s = env
+    login(c)
+    s.app_password = "new-pw"
+    assert c.get("/", follow_redirects=False).status_code == 303

@@ -34,7 +34,7 @@ def _parse(source, xml_text):
             when = parsedate_to_datetime(pub).astimezone(TZ).isoformat(timespec="minutes")
         except Exception:
             when = dt.datetime.now(TZ).isoformat(timespec="minutes")
-        if title and url:
+        if title and url.startswith(("http://", "https://")):
             out.append({"url": url, "published": when, "title": title, "source": source})
     return out
 

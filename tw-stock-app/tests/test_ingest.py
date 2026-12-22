@@ -70,3 +70,10 @@ def test_history_order_and_join(fake, conn):
 def test_all_codes(fake, conn):
     ingest.fetch_day(conn, D3, **NOSLEEP)
     assert ingest.all_codes(conn)["5483"]["market"] == "otc"
+
+
+def test_has_margin_requires_both_markets(fake, conn):
+    ingest.fetch_day(conn, D3, **NOSLEEP)  # 上櫃 margin 回 {}（沒有資料）
+    assert ingest.has_margin(conn, D3) is False
+    conn.execute("insert into margin values(?,?,?,?)", (D3.isoformat(), "5483", 1.0, 1.0))
+    assert ingest.has_margin(conn, D3) is True

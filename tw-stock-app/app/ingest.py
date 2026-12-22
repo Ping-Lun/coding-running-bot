@@ -42,7 +42,13 @@ def fetch_extras(conn, d, *, sleep=time.sleep) -> bool:
 
 
 def has_margin(conn, d) -> bool:
-    return conn.execute("select 1 from margin where date=? limit 1", (d.isoformat(),)).fetchone() is not None
+    """上市與上櫃（當天有收盤資料的市場）都要有融資融券資料才算齊。"""
+    ds = d.isoformat()
+    markets = [r[0] for r in conn.execute("select distinct market from daily_bar where date=?", (ds,))]
+    if not markets:
+        return False
+    return all(conn.execute("""select 1 from margin m join daily_bar b on b.date=m.date and b.code=m.code
+                               where m.date=? and b.market=? limit 1""", (ds, mk)).fetchone() for mk in markets)
 
 
 def fetch_day(conn, d, *, sleep=time.sleep) -> str:

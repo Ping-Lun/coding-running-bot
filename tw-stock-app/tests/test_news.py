@@ -49,3 +49,9 @@ def test_refresh_writes_summary(feeds, tmp_path, monkeypatch):
     monkeypatch.setattr(ai, "summarize_news", lambda c, st, titles: f"{len(titles)} 則重點")
     news.refresh(conn, s)
     assert conn.execute("select text from news_summary").fetchone()[0] == "16 則重點"
+
+
+def test_rejects_non_http_links():
+    xml = "<rss><channel><item><title>x</title><link>javascript:alert(1)</link></item>" \
+          "<item><title>y</title><link>https://ok.example/a</link></item></channel></rss>"
+    assert [i["url"] for i in news._parse("s", xml)] == ["https://ok.example/a"]

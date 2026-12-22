@@ -1,6 +1,8 @@
 """FastAPI：登入、五個分頁、持股與截圖匯入、對話。"""
+import hashlib
 import hmac
 import json
+import logging
 import time
 from pathlib import Path
 
@@ -14,6 +16,7 @@ from . import ai, config, holdings, ingest, scoring, signals
 from .sources import quotes
 
 HERE = Path(__file__).parent
+log = logging.getLogger(__name__)
 COOKIE = "session"
 MAX_AGE = 30 * 86400
 LOCK_TRIES, LOCK_SEC = 5, 600
@@ -55,10 +58,13 @@ def create_app(settings: config.Settings, conn, *, quote_fn=quotes.realtime) -> 
     signer = URLSafeTimedSerializer(settings.secret_key, salt="login")
     fails: dict[str, list] = {}
 
+    def pw_tag():
+        # 改密碼後舊的登入 cookie 立即失效
+        return hashlib.sha256(settings.app_password.encode()).hexdigest()[:16]
+
     def authed(req: Request) -> bool:
         try:
-            signer.loads(req.cookies.get(COOKIE, ""), max_age=MAX_AGE)
-            return True
+            return signer.loads(req.cookies.get(COOKIE, ""), max_age=MAX_AGE) == pw_tag()
         except BadSignature:
             return False
 
@@ -87,7 +93,7 @@ def create_app(settings: config.Settings, conn, *, quote_fn=quotes.realtime) -> 
         if settings.app_password and hmac.compare_digest(password.encode(), settings.app_password.encode()):
             fails.pop(ip, None)
             r = RedirectResponse("/", status_code=303)
-            r.set_cookie(COOKIE, signer.dumps("ok"), max_age=MAX_AGE, httponly=True, samesite="lax")
+            r.set_cookie(COOKIE, signer.dumps(pw_tag()), max_age=MAX_AGE, httponly=True, samesite="lax")
             return r
         count += 1
         fails[ip] = [0, time.time() + LOCK_SEC] if count >= LOCK_TRIES else [count, 0]
@@ -126,6 +132,9 @@ def create_app(settings: config.Settings, conn, *, quote_fn=quotes.realtime) -> 
             err = None if rows else "看不出這是庫存畫面，或沒有讀到任何持股。請換一張 e點成金「庫存」頁的截圖。"
         except ai.AIUnavailable as e:
             rows, err = [], str(e)
+        except Exception:
+            log.exception("截圖辨識失敗")
+            rows, err = [], "辨識失敗：AI 服務暫時無法使用，或圖片格式不支援（請用 PNG／JPG、5 MB 以內）。請稍後再試。"
         return page(req, "import.html", "holdings", rows=rows, error=err)
 
     @app.post("/holdings/import/confirm")

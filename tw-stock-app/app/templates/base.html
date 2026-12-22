@@ -22,7 +22,7 @@
   <p class="asof">資料日期 {{ as_of or '尚無資料（首次啟動會先回補歷史，約 10 分鐘）' }}</p>
   {% block main %}{% endblock %}
 </main>
-<footer class="disclaimer">{{ DISCLAIMER }}</footer>
+<footer class="disclaimer">{{ DISCLAIMER }}<form method="post" action="/logout"><button class="link">登出</button></form></footer>
 <script src="/static/app.js" defer></script>
 </body>
 </html>
