@@ -148,3 +148,16 @@ def test_password_change_invalidates_session(env):
     login(c)
     s.app_password = "new-pw"
     assert c.get("/", follow_redirects=False).status_code == 303
+
+
+def test_top5_shows_today_change(env):
+    c, conn, _ = env
+    login(c)
+    p = {"code": "2330", "name": "台積電", "total": 90.0, "inst_score": 1, "vol_score": 1, "margin_score": 1,
+         "raw": {"close": 105.0, "prev_close": 100.0, "chg_pct": 0.05, "vol_mult5": 2.0, "vol_mult20": 2.0,
+                 "foreign_net": 1000.0, "trust_net": 0.0, "dealer_net": 0.0, "buy_streak": 1, "inst_ratio": 0.1,
+                 "margin_chg_pct": None, "ma5": 100.0, "ma20": 100.0}, "conflicts": [], "reasons": ["x"]}
+    conn.execute("insert into top5 values('2026-11-25','pick',1,'2330',?)", (json.dumps(p),))
+    conn.commit()
+    t = c.get("/top5").text
+    assert "105.0" in t and "+5.00" in t and "+5.00%" in t

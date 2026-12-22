@@ -32,9 +32,17 @@ def month_spend(conn) -> float:
     return conn.execute("select coalesce(sum(usd),0) from ai_usage where ts >= ?", (start,)).fetchone()[0]
 
 
+_gemini_clients: dict = {}
+GEMINI_FALLBACK = "gemini-flash-lite-latest"
+
+
 def _gemini_client(settings: Settings):
+    # 要保留參考：genai.Client 被回收時會關掉連線，導致「client has been closed」
     from google import genai
-    return genai.Client(api_key=settings.gemini_api_key)
+    key = settings.gemini_api_key
+    if key not in _gemini_clients:
+        _gemini_clients[key] = genai.Client(api_key=key)
+    return _gemini_clients[key]
 
 
 def _use_gemini(settings) -> bool:
@@ -66,18 +74,28 @@ def _call_gemini(conn, settings, kw):
         parts = [types.Part.from_bytes(data=base64.b64decode(b["source"]["data"]), mime_type=b["source"]["media_type"])
                  if b["type"] == "image" else types.Part.from_text(text=b["text"]) for b in blocks]
         contents.append(types.Content(role="model" if m["role"] == "assistant" else "user", parts=parts))
-    cfg = dict(max_output_tokens=kw.get("max_tokens", 4000))
+    # Gemini 會先「思考」再作答，思考也算輸出 token，上限太低會把答案截斷
+    cfg = dict(max_output_tokens=max(kw.get("max_tokens", 4000), 8000))
     if kw.get("system"):
         cfg["system_instruction"] = kw["system"]
     fmt = (kw.get("output_config") or {}).get("format")
     if fmt:
         cfg.update(response_mime_type="application/json", response_schema=_strip_schema(fmt["schema"]))
     model = settings.gemini_model
+    client = _gemini_client(settings)
+    config = types.GenerateContentConfig(**cfg)
     try:
-        r = _gemini_client(settings).models.generate_content(model=model, contents=contents,
-                                                             config=types.GenerateContentConfig(**cfg))
+        try:
+            r = client.models.generate_content(model=model, contents=contents, config=config)
+        except Exception as e:
+            if "503" not in str(e) and "UNAVAILABLE" not in str(e):
+                raise
+            model = GEMINI_FALLBACK  # 主模型太忙時改用輕量版再試一次
+            r = client.models.generate_content(model=model, contents=contents, config=config)
     except Exception as e:
         msg = str(e)
+        if "503" in msg or "UNAVAILABLE" in msg:
+            raise AIUnavailable("Gemini 目前使用人數太多，請過幾分鐘再試。") from e
         if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
             raise AIUnavailable("Gemini 免費額度暫時用完了，請過一段時間（通常隔天）再試。") from e
         if "API_KEY_INVALID" in msg or "API key not valid" in msg:

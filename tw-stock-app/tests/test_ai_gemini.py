@@ -60,3 +60,35 @@ def test_no_key_at_all(env):
     s.gemini_api_key = None
     with pytest.raises(ai.AIUnavailable, match="尚未設定"):
         ai.summarize_news(conn, s, ["a"])
+
+
+def test_gemini_client_is_kept_and_reused(monkeypatch, tmp_path):
+    from google import genai
+    import importlib
+    made = []
+    monkeypatch.setattr(genai, "Client", lambda api_key: made.append(api_key) or NS(key=api_key))
+    real = importlib.reload(ai)
+    s = config.Settings("pw", None, 5.0, tmp_path, "x" * 64, gemini_api_key="k1")
+    a, b = real._gemini_client(s), real._gemini_client(s)
+    assert a is b and made == ["k1"]
+
+
+def test_gemini_busy_falls_back_to_lite(env):
+    conn, s, fake = env
+    seen = []
+
+    def gen(**kw):
+        seen.append(kw["model"])
+        if len(seen) == 1:
+            raise RuntimeError("503 UNAVAILABLE high demand")
+        return NS(text="ok", usage_metadata=NS(prompt_token_count=1, candidates_token_count=1))
+    fake.generate_content = gen
+    assert ai.summarize_news(conn, s, ["a"]) == "ok"
+    assert seen == ["gemini-test", "gemini-flash-lite-latest"]
+
+
+def test_gemini_gets_room_for_thinking(env):
+    conn, s, fake = env
+    fake.text = "x"
+    ai.summarize_news(conn, s, ["a"])
+    assert fake.calls[0]["config"].max_output_tokens >= 8000

@@ -10,6 +10,8 @@
 {% for p in picks %}
   <li class="card row">
     <div class="row-head"><a class="name" href="/stock/{{ p.code }}"><b>{{ loop.index }}. {{ p.code }}</b> {{ p.name }}</a><span class="score">{{ p.total }}</span></div>
+    {% set chg = p.raw.close - p.raw.prev_close %}
+    <div class="row-nums"><span>收盤 {{ p.raw.close }}</span><span class="{{ chg|tone }}">今日 {{ '%+.2f'|format(chg) }}（{{ p.raw.chg_pct|pct }}）</span></div>
     <ul class="reasons">{% for x in p.reasons %}<li>{{ x }}</li>{% endfor %}</ul>
     {% if p.conflicts %}<p class="warn">⚠ {{ p.conflicts|join('、') }}</p>{% endif %}
     <details><summary>分數與原始數值</summary>
