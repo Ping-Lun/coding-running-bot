@@ -339,6 +339,13 @@ const server = http.createServer(async (req, res) => {
       if (Date.now() - weather.fetchedAt > WEATHER_TTL) await refreshWeather();
       return send(res, 200, { ...weather, ok: !weather.error });
     }
+    if (url === '/api/session/delete' && req.method === 'POST') {
+      const { id } = await readBody(req);
+      // 只接受像 session id 的字串，避免刪到資料夾外的檔案
+      if (typeof id !== 'string' || !/^[\w-]{1,100}$/.test(id)) return send(res, 400, { error: 'bad id' });
+      try { fs.unlinkSync(path.join(DIR, id + '.json')); } catch {}
+      return send(res, 200, { ok: true });
+    }
     if (url === '/api/weather/refresh' && req.method === 'POST') { await refreshWeather(); return send(res, 200, weather); }
     if (url === '/api/news/refresh' && req.method === 'POST') { await refreshNews(true); return send(res, 200, news); }
     if (url === '/api/chat' && req.method === 'POST') return send(res, 200, await chat(await readBody(req)));

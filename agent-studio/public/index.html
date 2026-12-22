@@ -20,6 +20,8 @@ header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:
 .tabs{display:flex;gap:8px;overflow-x:auto;flex:1}
 .tab{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;white-space:nowrap}
 .tab.on{color:var(--ink);border-color:var(--accent);background:var(--panel2)}
+.tab-x{margin-left:2px;margin-right:-6px;width:18px;height:18px;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;color:var(--faint);line-height:1}
+.tab-x:hover{background:#ef444433;color:#fca5a5}
 .tab b{width:8px;height:8px;border-radius:50%;display:inline-block}
 main{flex:1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(300px,1fr) minmax(300px,1fr);gap:18px;padding:18px 22px;min-height:0}
 .col{display:flex;flex-direction:column;gap:16px;min-height:0;min-width:0}
@@ -561,9 +563,20 @@ function renderTabs(){
     const b = document.createElement('button'); b.className = 'tab' + (s === current() ? ' on' : '');
     const d = document.createElement('b'); d.style.background = (PHASES[s.phase]||PHASES.working).color;
     b.append(d, document.createTextNode(s.project || '工作階段'));
+    const x = document.createElement('span'); x.className = 'tab-x'; x.textContent = '✕';
+    x.title = '關閉這個分頁'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', '關閉 ' + (s.project || '工作階段'));
+    x.onclick = e => { e.stopPropagation(); closeSession(s.id); };
+    b.append(x);
     b.onclick = () => { chosen = s.id; lastLogKey = ''; render(); };
     tabs.append(b);
   });
+}
+
+async function closeSession(id){
+  state.sessions = state.sessions.filter(s => s.id !== id);
+  if (chosen === id) { chosen = null; lastLogKey = ''; }
+  render();
+  try { await fetch('/api/session/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id})}); } catch {}
 }
 
 function render(){
