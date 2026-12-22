@@ -1,5 +1,6 @@
 document.querySelectorAll("[data-autosubmit]").forEach(i => i.addEventListener("change", () => {
-  if (i.files.length) { i.closest("label").textContent = "辨識中…"; i.form.submit(); }
+  // 只改文字，不能用 textContent 整個換掉：那會把檔案欄位一起刪掉，表單就送不出去
+  if (i.files.length) { const form = i.form; i.closest("label").firstChild.textContent = "辨識中…（約 30 秒）"; form.submit(); }
 }));
 document.querySelectorAll("[data-toggle]").forEach(b => b.addEventListener("click", () => {
   const t = document.querySelector(b.dataset.toggle); t.hidden = !t.hidden;
