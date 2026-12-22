@@ -17,3 +17,7 @@ venv/
 
 # 對話紀錄 JSON（含敏感對話內容）
 chat_*.json
+
+# tw-stock-app
+tw-stock-app/.env
+tw-stock-app/data/

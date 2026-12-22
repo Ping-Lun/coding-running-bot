@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+jinja2
+python-multipart
+requests
+apscheduler
+anthropic
+itsdangerous
+python-dotenv
+pytest
+httpx
