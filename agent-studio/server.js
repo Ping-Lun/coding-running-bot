@@ -63,7 +63,18 @@ function logError(where, e) {
 }
 
 // ---------- 工作階段與用量 ----------
+// 沒在動的分頁多久後自動關掉。做完（done）或待命（idle）預設 10 分鐘，
+// 可在 config.json 用 "autoCloseMinutes" 改，設 0 就不自動關。等你確認（waiting）的不關。
+const STUCK_MS = 2 * 3600 * 1000;   // 停在工作中卻超過 2 小時沒動靜，當成已經中斷
+function keepMs(s, closeMs) {
+  if (!closeMs || s.phase === 'waiting') return KEEP_MS;
+  if (s.ended) return Math.min(60 * 1000, closeMs);
+  return s.phase === 'done' || s.phase === 'idle' ? closeMs : Math.max(STUCK_MS, closeMs);
+}
+
 function readSessions() {
+  const min = Number(config().autoCloseMinutes ?? 10);
+  const closeMs = (Number.isFinite(min) && min >= 0 ? min : 10) * 60 * 1000;
   let files = [];
   try { files = fs.readdirSync(DIR).filter(f => f.endsWith('.json')); } catch { return []; }
   const now = Date.now();
@@ -72,7 +83,7 @@ function readSessions() {
     const p = path.join(DIR, f);
     try {
       const s = JSON.parse(fs.readFileSync(p, 'utf8'));
-      if (now - (s.updatedAt || 0) > KEEP_MS) { fs.unlinkSync(p); continue; }
+      if (now - (s.updatedAt || 0) > Math.min(KEEP_MS, keepMs(s, closeMs))) { fs.unlinkSync(p); continue; }
       out.push(s);
     } catch {}
   }
