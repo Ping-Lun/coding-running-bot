@@ -73,3 +73,17 @@ background:var(--bg);border-top:1px solid var(--line);max-width:760px;margin:0 a
 .disclaimer{max-width:760px;margin:16px auto;padding:0 14px;color:var(--mute);font-size:.75rem;text-align:center}
 .login{display:flex;flex-direction:column;justify-content:center;min-height:100vh;padding:16px}
 .login-card{max-width:360px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:12px}.login-card h1{margin:0;font-size:1.3rem}
+
+/* ── 背景與質感 ── 淡藍灰漸層＋左上淡藍、右上淡暖色光暈；用固定的偽元素，iPhone 捲動時背景也不會跳動 */
+body{background:#f2f5fa}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background:
+  radial-gradient(900px 520px at 0% -8%,rgba(147,180,255,.38),transparent 62%),
+  radial-gradient(760px 460px at 105% 4%,rgba(253,214,186,.42),transparent 58%),
+  radial-gradient(700px 500px at 50% 110%,rgba(186,230,253,.30),transparent 60%),
+  linear-gradient(180deg,#eaf0f8 0%,#f5f7fb 45%,#f7f8fb 100%)}
+.card{border-color:rgba(226,232,240,.75);
+ box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 18px -6px rgba(15,23,42,.10)}
+.top{background:linear-gradient(100deg,#0b1224 0%,#16213a 55%,#1e3a8a 100%)}
+.tabs{background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+@media (min-width:768px){.tabs{background:none;-webkit-backdrop-filter:none;backdrop-filter:none}}
