@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from itsdangerous import BadSignature, URLSafeTimedSerializer
@@ -71,7 +71,7 @@ def create_app(settings: config.Settings, conn, *, quote_fn=quotes.realtime) -> 
     @app.middleware("http")
     async def guard(req: Request, call_next):
         p = req.url.path
-        if p.startswith("/static") or p == "/login" or authed(req):
+        if p.startswith("/static") or p in ("/login", "/favicon.ico") or authed(req):
             return await call_next(req)
         return RedirectResponse("/login", status_code=303)
 
@@ -80,6 +80,10 @@ def create_app(settings: config.Settings, conn, *, quote_fn=quotes.realtime) -> 
         return tpl.TemplateResponse(req, name, {"tab": tab, "as_of": latest.isoformat() if latest else None, **ctx})
 
     # ---------- 登入 ----------
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon():
+        return FileResponse(HERE / "static" / "icon.ico", media_type="image/x-icon")
+
     @app.get("/login", response_class=HTMLResponse)
     def login_form(req: Request):
         return tpl.TemplateResponse(req, "login.html", {"error": None})

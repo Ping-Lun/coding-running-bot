@@ -161,3 +161,10 @@ def test_top5_shows_today_change(env):
     conn.commit()
     t = c.get("/top5").text
     assert "105.0" in t and "+5.00" in t and "+5.00%" in t
+
+
+def test_icons_served_without_login(env):
+    c, _, _ = env
+    r = c.get("/favicon.ico", follow_redirects=False)
+    assert r.status_code == 200 and r.content[:4] == b"\x00\x00\x01\x00"
+    assert 'rel="apple-touch-icon"' in c.get("/login").text
