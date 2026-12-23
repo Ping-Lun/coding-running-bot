@@ -445,6 +445,16 @@ const BUILTIN = [
     usage:"工作開始時請 Claude 用 task-observer 觀察；累積一些紀錄後，再請它整理改進建議。所有修改都要你同意才會套用。",
     examples:["用 task-observer 觀察這次的工作","整理 task-observer 的紀錄，建議我改進哪些 skill"],
     note:"來源 rebelytics/one-skill-to-rule-them-all。它可能會在工作時自動啟動，多花一些用量，並建立 skill-observations 資料夾放紀錄。沒有設定每次強制啟動的 hook。" },
+  { name:"Trail-Code", cmd:"trail map", cat:"程式開發", src:"命令列工具",
+    desc:"把程式碼整理成一張地圖（有哪些函式、誰呼叫誰），讓 Claude 更快找到該看的檔案。",
+    usage:"請 Claude 用 trail 看某個專案。第一次會先執行 trail build 建立地圖，並在專案裡產生 graft 資料夾；之後用 trail map 看整體結構。",
+    examples:["用 trail 看 agent-studio 的程式結構","trail build","trail map"],
+    note:"來源 trailhq/Trail-Code，匿名統計已關閉。功能和 Graphify 相近，挑一個用就好。沒有執行 trail init：它會在專案加入自動執行的設定，並讀過去的對話來整理重點，會用掉 Claude 用量。" },
+  { name:"agency-agents（專家角色）", cmd:"用 <角色名稱> 幫我…", cat:"其他", src:"使用者全域",
+    desc:"一套專家角色 agent，讓 Claude 用特定專業的角度做事。目前裝了 15 個常用的。",
+    usage:"直接說要用哪個角色。程式：Frontend Developer、Backend Architect、Software Architect、Code Reviewer、Rapid Prototyper、Prompt Engineer、Technical Writer、Data Visualization Engineer。設計：UI Designer、UX Researcher、Brand Guardian。產品：Product Manager、Trend Researcher。測試：Reality Checker、Accessibility Auditor。",
+    examples:["用 UI Designer 幫我看指令地圖的版面","用 Code Reviewer 檢查 server.js","用 Product Manager 幫我規劃這個功能"],
+    note:"來源 msitarzewski/agency-agents。完整版有 270 多個，放在 C:\\Users\\evan9\\claude-plugins\\agency-agents，全裝會讓每次對話多用一萬多 token。要加裝就說「加裝行銷類的 agent」。" },
 
   // ---------- 投資與交易（只做分析研究，不會下單） ----------
   { name:"AI Trading Analyst（trade 系列）", cmd:"/trade-analyze <股票代號>", cat:"投資與交易", src:"使用者全域",
