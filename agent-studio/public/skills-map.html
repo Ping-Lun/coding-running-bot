@@ -430,6 +430,11 @@ const BUILTIN = [
     usage:"先執行 ollama pull 模型名稱下載模型，再用 ollama run 聊天，或讓程式透過本機 API 呼叫。",
     examples:["ollama run gemma3","幫我寫一支 Python 程式呼叫本機的 Ollama"],
     note:"目前版本 0.23.0，最新版是 0.40.25。升級：關掉 Ollama 後執行 winget upgrade --id Ollama.Ollama -e。" },
+  { name:"security-audit", cmd:"/security-audit", cat:"程式開發", src:"使用者全域",
+    desc:"Cloudflare 的資安檢查 skill：找出程式碼的安全漏洞，說明攻擊方式、影響和修法。",
+    usage:"直接用中文說要檢查什麼。建議先從單一檔案或這次的修改開始；完整檢查整個專案前，它會先告訴你預估用量，等你同意才跑。",
+    examples:["用 security-audit 看一下 agent-studio/server.js 有沒有安全問題","用 security-audit 檢查我這次改的東西","對 agent-studio 做完整的 security audit"],
+    note:"來源 cloudflare/security-audit-skill。完整檢查很耗用量：官方估計小專案 20 到 40 分鐘，中型專案 1 到 2.5 小時、約 17 到 51 美元。預設只讀程式碼不執行，結果要再確認。檢查來路不明的程式碼時，建議在 Docker 等隔離環境裡跑。" },
 
   // ---------- 投資與交易（只做分析研究，不會下單） ----------
   { name:"AI Trading Analyst（trade 系列）", cmd:"/trade-analyze <股票代號>", cat:"投資與交易", src:"使用者全域",
