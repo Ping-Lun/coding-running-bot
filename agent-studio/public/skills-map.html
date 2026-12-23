@@ -435,6 +435,16 @@ const BUILTIN = [
     usage:"直接用中文說要檢查什麼。建議先從單一檔案或這次的修改開始；完整檢查整個專案前，它會先告訴你預估用量，等你同意才跑。",
     examples:["用 security-audit 看一下 agent-studio/server.js 有沒有安全問題","用 security-audit 檢查我這次改的東西","對 agent-studio 做完整的 security audit"],
     note:"來源 cloudflare/security-audit-skill。完整檢查很耗用量：官方估計小專案 20 到 40 分鐘，中型專案 1 到 2.5 小時、約 17 到 51 美元。預設只讀程式碼不執行，結果要再確認。檢查來路不明的程式碼時，建議在 Docker 等隔離環境裡跑。" },
+  { name:"stop-slop", cmd:"/stop-slop", cat:"寫作與文件", src:"使用者全域",
+    desc:"把文章裡的 AI 腔改掉：空泛的開場白、誇張的強調、商業術語、制式句型。",
+    usage:"貼上英文文章，請 Claude 用 stop-slop 改寫或檢查。",
+    examples:["用 stop-slop 改這段英文","用 stop-slop 檢查這封英文信有沒有 AI 腔"],
+    note:"來源 hardikpandya/stop-slop。規則是針對英文寫的，中文建議用 zh-tw-writing 或 writing-humanizer。" },
+  { name:"task-observer", cmd:"/task-observer", cat:"Claude 設定", src:"使用者全域",
+    desc:"觀察你的工作過程和你糾正 Claude 的地方，記錄下來，再建議怎麼改進現有的 skill 或做新的 skill。",
+    usage:"工作開始時請 Claude 用 task-observer 觀察；累積一些紀錄後，再請它整理改進建議。所有修改都要你同意才會套用。",
+    examples:["用 task-observer 觀察這次的工作","整理 task-observer 的紀錄，建議我改進哪些 skill"],
+    note:"來源 rebelytics/one-skill-to-rule-them-all。它可能會在工作時自動啟動，多花一些用量，並建立 skill-observations 資料夾放紀錄。沒有設定每次強制啟動的 hook。" },
 
   // ---------- 投資與交易（只做分析研究，不會下單） ----------
   { name:"AI Trading Analyst（trade 系列）", cmd:"/trade-analyze <股票代號>", cat:"投資與交易", src:"使用者全域",
