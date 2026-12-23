@@ -12,6 +12,7 @@ const ROOT = path.join(os.homedir(), '.claude', 'agent-studio');
 const DIR = path.join(ROOT, 'sessions');
 const PORT = Number(process.env.AGENT_STUDIO_PORT || 7777);
 const MAX_LOG = 40;
+const steptime = require('./steptime');
 
 let raw = '';
 process.stdin.setEncoding('utf8');
@@ -20,7 +21,7 @@ process.stdin.on('end', async () => {
   try {
     if (process.env.AGENT_STUDIO_SKIP) process.exit(0);   // 不想被追蹤的 Claude 執行（例如腳本裡的 claude -p）
     const ev = JSON.parse(raw || '{}');
-    handle(ev);
+    withLock(ev.session_id, () => handle(ev));
     if (ev.hook_event_name === 'SessionStart' || ev.hook_event_name === 'UserPromptSubmit') {
       const st = await ensureServer();
       if (ev.hook_event_name === 'UserPromptSubmit' && st && !st.viewing) openWindow();
@@ -89,7 +90,26 @@ function save(s) {
   const f = path.join(DIR, s.id + '.json');
   const tmp = f + '.' + process.pid + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(s));
-  fs.renameSync(tmp, f);
+  // Windows 上別的程式剛好在讀時改名會失敗，等一下再試
+  for (let i = 0; ; i++) {
+    try { fs.renameSync(tmp, f); return; }
+    catch (e) { if (i >= 8) { try { fs.unlinkSync(tmp); } catch {} throw e; } sleep(25); }
+  }
+}
+const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+// Claude 同時呼叫好幾個工具時，hook 也會同時跑；排隊寫，才不會互相蓋掉進度和時間
+function withLock(id, fn) {
+  const lock = path.join(ROOT, 'lock-' + String(id || 'unknown').replace(/[^\w.-]/g, '_'));
+  fs.mkdirSync(ROOT, { recursive: true });
+  let got = false;
+  for (const until = Date.now() + 1500; !got && Date.now() < until;) {
+    try { fs.mkdirSync(lock); got = true; }
+    catch {
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > 5000) fs.rmdirSync(lock); } catch {}
+      sleep(15);
+    }
+  }
+  try { return fn(); } finally { if (got) try { fs.rmdirSync(lock); } catch {} }
 }
 function log(s, phase, text) {
   s.log.push({ t: Date.now(), phase, text });
@@ -97,6 +117,22 @@ function log(s, phase, text) {
 }
 
 // ---------- 任務清單（update_plan / TodoWrite） ----------
+// 每一步的時間：ms = 已累計的工作時間，runAt = 這段從什麼時候開始算。
+// 等使用者回覆或這一輪已結束時暫停，所以不含你離開的時間。
+function timeSteps(s, before, now) {
+  const old = new Map((before || []).map(p => [p.content, p]));
+  const paused = ['waiting', 'done', 'idle'].includes(s.phase);
+  s.plan = (s.plan || []).map(p => {
+    const o = old.get(p.content) || {};
+    const q = { content: p.content, status: p.status, ms: o.ms || 0, runAt: o.runAt || null };
+    const run = q.status === 'in_progress' && !paused;
+    if (q.runAt && !run) { q.ms += Math.max(0, now - q.runAt); q.runAt = null; }
+    if (run && !q.runAt) q.runAt = now;
+    if (q.status === 'completed' && o.status && o.status !== 'completed') steptime.record(q.content, q.ms, now);
+    return q;
+  });
+}
+
 function applyPlan(s, input) {
   let plan = Array.isArray(s.plan) ? s.plan.map(p => ({ ...p })) : [];
   if (Array.isArray(input.items)) plan = input.items.map(i => ({ content: short(i.content, 80), status: i.status || 'pending' }));
@@ -125,6 +161,7 @@ function handle(ev) {
   };
   if (ev.cwd) { s.cwd = ev.cwd; s.project = base(ev.cwd); }
   const name = ev.hook_event_name;
+  const planBefore = s.plan;
 
   switch (name) {
     case 'SessionStart':
@@ -172,6 +209,7 @@ function handle(ev) {
     default:
       return;
   }
+  timeSteps(s, planBefore, now);
   s.updatedAt = now;
   save(s);
 }

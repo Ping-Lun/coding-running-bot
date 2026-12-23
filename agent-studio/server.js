@@ -11,6 +11,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const steptime = require('./steptime');
 
 const PORT = Number(process.env.AGENT_STUDIO_PORT || 7777);
 const ROOT = path.join(os.homedir(), '.claude', 'agent-studio');
@@ -84,6 +85,7 @@ function readSessions() {
     try {
       const s = JSON.parse(fs.readFileSync(p, 'utf8'));
       if (now - (s.updatedAt || 0) > Math.min(KEEP_MS, keepMs(s, closeMs))) { fs.unlinkSync(p); continue; }
+      for (const p of s.plan || []) if (p.status !== 'completed') p.est = steptime.estimate(p.content);
       out.push(s);
     } catch {}
   }

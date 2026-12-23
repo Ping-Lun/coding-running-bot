@@ -154,7 +154,13 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(300px,1fr)
 .steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .steps li{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--muted);transition:color .3s}
 .steps li .dot{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--faint);display:grid;place-items:center;font-size:12px;margin-top:1px}
-.steps li.completed{color:var(--faint);text-decoration:line-through}
+.steps li .txt{flex:1;min-width:0}
+.steps li time{flex:none;font-size:12.5px;font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:1px}
+.steps li.in_progress time{color:var(--accent)}
+.steps li.completed .txt{text-decoration:line-through}
+.eta{font-size:12.5px;color:var(--muted);margin:0 0 10px}
+.eta:empty{display:none}
+.steps li.completed{color:var(--faint)}
 .steps li.completed .dot{background:#4ade80;border-color:#4ade80;color:#0e1120}
 .steps li.completed .dot::after{content:"✓";font-weight:900}
 .steps li.in_progress{color:var(--ink);font-weight:600}
@@ -495,6 +501,7 @@ svg .accent-s{stroke:var(--accent);transition:stroke .4s}
       <h3>任務進度</h3>
       <div class="prog"><span id="progText">還沒有拆步驟</span><span id="progPct"></span></div>
       <div class="bar"><i id="progBar"></i></div>
+      <p class="eta" id="eta"></p>
       <ul class="steps" id="steps"></ul>
     </div>
     <div class="card logcard">
@@ -603,10 +610,11 @@ function render(){
   $('progPct').textContent = plan.length ? pct + '%' : '';
   $('progBar').style.width = pct + '%';
   const ul = $('steps'); ul.textContent = '';
+  if (!plan.length) $('eta').textContent = '';
   if (!plan.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = '我拆好步驟後會列在這裡'; ul.append(li); }
   plan.forEach(p => { const li = document.createElement('li'); li.className = p.status;
-    const d = document.createElement('span'); d.className = 'dot'; const t = document.createElement('span'); t.textContent = p.content;
-    li.append(d, t); ul.append(li); });
+    const d = document.createElement('span'); d.className = 'dot'; const t = document.createElement('span'); t.className = 'txt'; t.textContent = p.content;
+    const tm = document.createElement('time'); li.append(d, t, tm); ul.append(li); });
 
   const logs = (s.log || []).slice().reverse();
   const key = s.id + ':' + logs.length + ':' + (logs[0] && logs[0].t);
@@ -621,12 +629,29 @@ function render(){
   tick();
 }
 
+// 「約 2 分」這種粗略寫法，給預估用；dur 是實際時間
+const dur = ms => { const x = Math.round(ms/1000); return x < 60 ? x + ' 秒' : x < 3600 ? Math.floor(x/60) + ' 分' + (x%60 ? ' ' + x%60 + ' 秒' : '') : Math.floor(x/3600) + ' 小時 ' + Math.floor(x%3600/60) + ' 分'; };
+const about = ms => { const x = ms/1000; return '約 ' + (x < 55 ? Math.max(5, Math.round(x/5)*5) + ' 秒' : x < 3600 ? Math.max(1, Math.round(x/60)) + ' 分' : (x/3600).toFixed(1) + ' 小時'); };
+function drawStepTimes(s, now){
+  const plan = s.plan || [], els = document.querySelectorAll('#steps li time');
+  let rest = 0, known = false;
+  plan.forEach((p, i) => {
+    const spent = (p.ms || 0) + (p.runAt ? Math.max(0, now - p.runAt) : 0), el = els[i]; if (!el) return;
+    if (p.status === 'completed') { el.textContent = spent >= 1000 ? dur(spent) : ''; el.title = '實際花的時間'; return; }
+    if (p.est) { known = true; rest += Math.max(0, p.est - spent); }
+    if (p.status === 'in_progress') { el.textContent = dur(spent) + (p.est ? ' / ' + about(p.est) : ''); el.title = '已經花的時間 / 預估時間'; }
+    else { el.textContent = p.est ? about(p.est) : ''; el.title = '用過往同類步驟估的時間'; }
+  });
+  $('eta').textContent = !known ? '' : rest >= 1000 ? '預估還要' + about(rest) : '比預估的久一點';
+}
+
 function tick(){
   const s = current(); const now = Date.now() + offset;
   document.querySelectorAll('#log time').forEach(t => t.textContent = ago(+t.dataset.t));
   if (!s) return;
   const end = (s.phase === 'done' || s.phase === 'idle') ? s.updatedAt : now;
   $('timer').textContent = fmt(end - (s.taskStartedAt || s.startedAt));
+  drawStepTimes(s, now);
   const quiet = now - s.updatedAt;
   const st = $('stale');
   if (!['done','idle','waiting'].includes(s.phase) && quiet > 3 * 60 * 1000) {
@@ -832,7 +857,8 @@ function demo(){
     const done = Math.min(plan.length, Math.floor(k / 3));
     state = {now: Date.now(), sessions: [{id:'demo', project:'demo', task:'幫我做一個登入頁面，並加上測試（示範模式）', intro:'這是輪播示範，不是真的任務',
       phase, action, tools: k * 2, files: k > 5 ? ['Login.tsx'] : [], taskStartedAt: t0, startedAt: t0, updatedAt: Date.now(), log: log.slice(-40),
-      plan: plan.map((c, j) => ({content: c, status: phase === 'done' || phase === 'idle' || j < done ? 'completed' : j === done ? 'in_progress' : 'pending'}))}]};
+      plan: plan.map((c, j) => ({content: c, status: phase === 'done' || phase === 'idle' || j < done ? 'completed' : j === done ? 'in_progress' : 'pending',
+        ms: j < done ? 10500 : 0, runAt: j === done && phase !== 'done' && phase !== 'idle' ? t0 + done * 10500 : null, est: j < done ? null : 12000}))}]};
     offset = 0; render(); i++; };
   step(); setInterval(step, 3500);
 }
