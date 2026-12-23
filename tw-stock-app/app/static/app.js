@@ -11,7 +11,11 @@ document.querySelectorAll("form[data-confirm]").forEach(f => f.addEventListener(
 const form = document.getElementById("chatform");
 if (form) {
   const log = document.getElementById("log"), ta = form.message, file = form.image;
-  const add = (role, text) => { const d = document.createElement("div"); d.className = "msg " + role; d.textContent = text; log.appendChild(d); d.scrollIntoView({block: "end"}); return d; };
+  // AI 回覆會用 **粗體**：先跳脫 HTML 再轉成粗體，避免畫面出現星號
+  const fmt = s => s.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  const show = (d, text) => { if (d.classList.contains("assistant")) d.innerHTML = fmt(text); else d.textContent = text; };
+  log.querySelectorAll(".msg.assistant").forEach(d => show(d, d.textContent));
+  const add = (role, text) => { const d = document.createElement("div"); d.className = "msg " + role; show(d, text); log.appendChild(d); d.scrollIntoView({block: "end"}); return d; };
   file.addEventListener("change", () => file.closest("label").classList.toggle("has", file.files.length > 0));
   ta.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
   form.addEventListener("submit", async e => {
@@ -23,7 +27,7 @@ if (form) {
     ta.value = ""; file.value = ""; file.closest("label").classList.remove("has");
     try {
       const r = await fetch("/chat", {method: "POST", body: fd});
-      wait.textContent = (await r.json()).reply; wait.classList.remove("pending");
+      wait.classList.remove("pending"); show(wait, (await r.json()).reply);
     } catch { wait.textContent = "連線失敗，請稍後再試。"; }
   });
   log.lastElementChild && log.lastElementChild.scrollIntoView({block: "end"});

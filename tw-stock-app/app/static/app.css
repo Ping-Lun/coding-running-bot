@@ -28,7 +28,7 @@ padding-bottom:env(safe-area-inset-bottom)}
 .err{color:var(--sell)}
 .empty{color:var(--mute);text-align:center;padding:28px 8px}
 .actions{display:flex;gap:8px;margin:4px 0 10px}.actions .upload{flex:1;display:flex}.actions .upload .btn{flex:1}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid var(--line);background:#fff;color:var(--ink);
+.btn{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid var(--line);background:#fff;color:var(--ink);
 border-radius:10px;padding:10px 14px;font:inherit;font-size:.95rem;cursor:pointer;min-height:44px}
 .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
 .btn.icon{padding:10px}

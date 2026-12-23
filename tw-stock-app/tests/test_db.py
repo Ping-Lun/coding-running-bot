@@ -19,3 +19,10 @@ def test_settings_defaults(tmp_path, monkeypatch):
     assert s.anthropic_api_key is None
     assert len(s.secret_key) >= 32
     assert config.load_settings(data_dir=tmp_path, env_file=None).secret_key == s.secret_key
+
+
+def test_data_dir_env_points_to_other_folder(tmp_path, monkeypatch):
+    from app import config
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "t"))
+    s = config.load_settings(env_file=None)
+    assert s.db_path == tmp_path / "t" / "app.db"

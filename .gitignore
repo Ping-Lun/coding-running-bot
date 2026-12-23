@@ -21,3 +21,5 @@ chat_*.json
 # tw-stock-app
 tw-stock-app/.env
 tw-stock-app/data/
+tw-stock-app/backup/
+tw-stock-app/testdata/

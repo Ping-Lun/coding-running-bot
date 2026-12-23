@@ -40,7 +40,7 @@ class Settings:
 def load_settings(data_dir: Path | None = None, env_file: Path | None = ROOT / ".env") -> Settings:
     if env_file is not None and Path(env_file).exists():
         load_dotenv(env_file)
-    data_dir = Path(data_dir or ROOT / "data")
+    data_dir = Path(data_dir or os.getenv("DATA_DIR") or ROOT / "data")  # 測試時可指到另一份資料庫
     data_dir.mkdir(parents=True, exist_ok=True)
     key = os.getenv("SECRET_KEY")
     if not key:
