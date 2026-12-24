@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skills 指令地圖</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Iansui&display=swap">
 <style>
   :root{
     --bg:#f6f5f1; --panel:#ffffff; --ink:#1f1e1c; --muted:#6b6862; --line:#e4e1d9;
@@ -81,16 +84,54 @@
   .tokbox b{font-variant-numeric:tabular-nums}
   .side .hint{font-size:12px;color:var(--muted);margin:6px 0 0;line-height:1.5}
   select#sort{min-width:170px}
+  /* 版面切換 */
+  .views{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .views button{border:0;border-radius:0}
+  .views button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+  /* 筆記卡：紙張顏色固定，不隨深色模式改變 */
+  .grid.notes{grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:20px;
+    --paper:#fdf6e6; --rule:#e9dfca; --navy:#1b2f5e; --red:#c2421c; --rust:#ad3a14; --green:#3d6b4a; --pen:#2b2723;
+    font-family:"Iansui","DFKai-SB","BiauKai","Noto Sans TC",cursive}
+  .notes .sec{grid-column:1/-1;margin:14px 0 -4px;font-size:25px;font-weight:700;color:var(--ink);display:flex;gap:10px;align-items:baseline}
+  .notes .sec:first-child{margin-top:0}
+  .notes .sec small{font-size:16px;font-weight:400;color:var(--muted)}
+  .note{position:relative;display:flex;flex-direction:column;min-width:0;color:var(--pen);border-radius:12px;overflow:hidden;cursor:pointer;
+    padding:44px 16px 12px 46px;box-shadow:0 2px 7px rgba(60,40,10,.25);transition:transform .12s;
+    background:
+      linear-gradient(var(--red) 0 24px,transparent 24px),
+      repeating-linear-gradient(transparent 0 27px,var(--rule) 27px 28px) 0 12px,
+      var(--paper)}
+  .note:hover{transform:translateY(-2px)}
+  .note::before{content:"";position:absolute;left:14px;top:62px;bottom:14px;width:16px;
+    background:radial-gradient(circle at 8px 8px,#cbbd9f 0 6px,#a8997a 6.5px 7px,transparent 7.5px) 0 0/16px 40px repeat-y}
+  .note .no{position:absolute;left:12px;top:6px;min-width:36px;height:36px;padding:0 6px;border-radius:18px;background:var(--paper);
+    border:2px solid var(--red);display:grid;place-items:center;font-size:18px;font-weight:700}
+  .note .ic{float:right;width:46px;height:46px;margin:0 0 4px 10px;stroke:var(--green);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .note h3{margin:0;font-size:23px;line-height:28px;overflow-wrap:anywhere}
+  .note h3 button{all:unset;cursor:pointer;color:var(--navy);font-weight:700}
+  .note h3 button:focus-visible,.note .cp:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+  .note .use{color:var(--rust);font-size:16.5px;line-height:28px}
+  .note ul{margin:0 0 10px;padding:0;list-style:none;clear:none}
+  .note li{font-size:16.5px;line-height:28px;overflow-wrap:anywhere}
+  .note li b{color:var(--green);margin-right:6px}
+  .note li.warn b{color:var(--rust)}
+  .note .cp{margin-top:auto;text-align:left;border:0;border-top:1px dashed #c9b994;border-radius:0;background:var(--paper);color:var(--navy);
+    padding:8px 2px 2px;font:14px/1.5 Consolas,"Cascadia Mono","Noto Sans TC",monospace;overflow-wrap:anywhere;display:flex;gap:10px;justify-content:space-between}
+  .note .cp span{flex:none;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:12.5px;color:var(--rust)}
+  @media (prefers-reduced-motion:reduce){.note,.skill{transition:none}}
 </style>
 </head>
 <body>
 <header>
   <h1>Skills 指令地圖</h1>
-  <p class="sub">點卡片看詳細用法；左側長條可依類別篩選。按「＋ 新增 skill」可自行加入，資料會存在這個瀏覽器裡。</p>
+  <p class="sub">每張卡直接寫出用途和用法，點最下面的指令可以複製；左側長條可依類別篩選。按「＋ 新增 skill」可自行加入，資料會存在這個瀏覽器裡。</p>
 </header>
 <main>
   <div class="toolbar">
     <input type="search" id="q" placeholder="搜尋名稱、指令、說明…（例如：論文、PR、瀏覽器）">
+    <div class="views" role="group" aria-label="版面">
+      <button data-view="notes">筆記卡</button><button data-view="compact">精簡</button>
+    </div>
     <select id="sort" title="排序方式">
       <option value="">預設排序</option>
       <option value="run-desc">執行用量：重 → 輕</option>
@@ -334,10 +375,6 @@ const BUILTIN = [
     desc:"教你做 MCP 伺服器，讓 AI 能使用外部服務或 API。",
     usage:"想自己串接某個 API 給 Claude 用時使用（Python 或 TypeScript）。",
     examples:["幫我做一個查詢天氣 API 的 MCP 伺服器"] },
-  { name:"其他範例 skills", cmd:"/example-skills:…", cat:"其他", src:"外掛 plugin",
-    desc:"slack-gif-creator（做 Slack 動圖）、brand-guidelines（套用 Anthropic 品牌風格）、internal-comms（寫公司內部公告）、skill-creator（做 skill）。",
-    usage:"需要時直接描述工作即可，Claude 會自己挑合適的 skill。",
-    examples:["做一個慶祝上線的 Slack GIF"] },
 
   // ---------- 命令列工具 ----------
   { name:"MarkItDown", cmd:"markitdown 檔案 > 輸出.md", cat:"寫作與文件", src:"命令列工具",
@@ -634,6 +671,211 @@ const BUILTIN = [
 ];
 
 /* ================================================================
+   整包安裝的 skill，每個指令一張卡
+   items 每筆格式：[名稱, 載入 token, 執行等級, "用途", "用法", "範例"]
+   指令 = prefix + 名稱。要加指令，照格式多加一行即可。
+   ================================================================ */
+const PACKS = [
+  { prefix:"/", cat:"投資與交易", src:"使用者全域", items:[
+    ["trade", 1824, 3, "AI 交易分析的主指令，會依你的要求轉到對應的子指令。", "不確定該用哪個 trade 指令時，先打這個。", "/trade"],
+    ["trade-analyze", 5479, 4, "完整分析一檔股票：5 個 agent 同時看技術、基本面、情緒、風險和論點，給綜合分數。", "指令後面加美股代號。", "/trade-analyze NVDA"],
+    ["trade-quick", 5120, 2, "60 秒快速看一檔股票：訊號、關鍵因素、重要價位。", "只想快速了解時用，不會開 sub-agent。", "/trade-quick AAPL"],
+    ["trade-compare", 4682, 3, "比較兩檔股票的估值、成長、獲利、技術面、情緒和風險。", "指令後面加兩個代號。", "/trade-compare AAPL MSFT"],
+    ["trade-technical", 4277, 2, "技術面分析：價格走勢、指標、型態、支撐與壓力，給 0–100 分。", "想看進出場的圖形訊號時用。", "/trade-technical TSLA"],
+    ["trade-fundamental", 4970, 2, "基本面分析：估值、成長、獲利、資產負債表、護城河，給 0–100 分。", "想知道公司體質好不好時用。", "/trade-fundamental MSFT"],
+    ["trade-sentiment", 5368, 2, "市場情緒分析：新聞、社群、分析師評等、機構與內部人交易、放空。", "想知道市場怎麼看這檔股票時用。", "/trade-sentiment NVDA"],
+    ["trade-risk", 5328, 2, "風險評估與部位大小：波動、回檔情境、流動性，附部位計算。", "想先估最壞情況、該放多少資金時用。", "/trade-risk AMD"],
+    ["trade-thesis", 4135, 2, "寫出完整投資論點：看多與看空理由、催化劑、進出場策略。", "想把買進理由寫清楚時用。", "/trade-thesis GOOGL"],
+    ["trade-options", 5757, 2, "選擇權策略建議：隱含波動率、預期漲跌幅、Put/Call 比、最大痛點。", "想用選擇權操作某檔股票時用。", "/trade-options AAPL"],
+    ["trade-earnings", 3164, 2, "財報公布前的分析。", "持有或想買的股票快公布財報時用。", "/trade-earnings META"],
+    ["trade-sector", 4813, 3, "類股輪動分析：動能排名、資金流向、景氣循環位置、各類股強勢股。", "想知道資金往哪個產業跑時用。", "/trade-sector technology"],
+    ["trade-screen", 2963, 3, "股票篩選器，依條件找出候選股票。", "還沒有目標、想找標的時用。", "/trade-screen"],
+    ["trade-portfolio", 2743, 3, "分析你的整體投資組合。", "把持股清單給它，再請它分析。", "/trade-portfolio"],
+    ["trade-watchlist", 2919, 2, "管理觀察清單。", "想追蹤幾檔股票時用。", "/trade-watchlist"],
+    ["trade-report-pdf", 3077, 2, "把交易分析結果輸出成 PDF 報告。", "先做完分析，再用它產生報告。", "/trade-report-pdf"],
+  ]},
+  { prefix:"/everything-claude-trading:", cat:"投資與交易", src:"外掛 plugin", items:[
+    ["strategy", 946, 2, "從構想到實作，設計一套系統化交易策略。", "描述市場、週期和想法。", "幫我設計一個台股動能策略"],
+    ["backtest", 952, 3, "回測交易策略。", "給它策略規則和資料期間。", "回測 20 日均線突破策略"],
+    ["position-size", 1464, 1, "計算適合的部位大小。", "給它資金、停損點和能承受的風險。", "資金 100 萬、停損 5%，該買多少？"],
+    ["risk-report", 992, 2, "產生投資組合風險報告：VaR、壓力測試、曝險。", "給它持股和比重。", "幫我的投資組合做風險報告"],
+    ["stress-test", 1229, 2, "用歷史事件和假設情境對投資組合做壓力測試。", "想知道遇到大跌會虧多少時用。", "如果再來一次 2008 年，我會虧多少？"],
+    ["market-regime", 1219, 2, "偵測並分類目前的市場狀態。", "決定要用哪種策略之前先看。", "現在是多頭、空頭還是盤整？"],
+    ["macro-outlook", 1241, 2, "評估總體經濟展望和對各類資產的影響。", "想看大環境時用。", "升息對股市和債市有什麼影響？"],
+    ["options-analysis", 970, 2, "選擇權分析：定價、Greeks、波動率曲面、交易結構。", "給它標的和你的看法。", "幫我看買權價差怎麼設計"],
+    ["vol-analysis", 1092, 2, "分析波動率曲面、期限結構和偏斜，找交易機會。", "做波動率交易時用。", "分析 SPY 的波動率結構"],
+    ["hedging-plan", 1196, 2, "為投資組合或單一股票設計避險策略。", "怕大跌又不想賣股時用。", "幫我的科技股部位設計避險"],
+    ["portfolio-optimize", 1067, 2, "用均值變異數、風險平價或因子法調整資產配置。", "給它候選資產和限制條件。", "幫這 5 檔 ETF 配置比重"],
+    ["correlation-check", 1349, 2, "分析持股之間的相關性，找出隱藏的集中風險。", "覺得自己有分散、想確認時用。", "我的持股是不是都同漲同跌？"],
+    ["factor-analysis", 1179, 2, "把投資組合報酬拆成各種因子，找出無意間押注的方向。", "想知道報酬從哪裡來時用。", "分析我的組合偏向哪些因子"],
+    ["pairs-scan", 995, 2, "用共整合和均值回歸找配對交易機會。", "給它一組股票或產業。", "在金融股裡找配對交易機會"],
+    ["signal-research", 1060, 3, "用統計方法研究並驗證 alpha 訊號。", "有一個訊號想法，想驗證有沒有效時用。", "驗證月營收年增率能不能預測股價"],
+    ["alpha-decay", 1307, 2, "分析訊號的半衰期、衰退速度和策略容量。", "想知道訊號能維持多久時用。", "這個訊號多久會失效？"],
+    ["execution-plan", 1157, 2, "規劃下單方式：時間安排、交易場所、成本目標。", "部位較大、怕影響價格時用。", "分批買進 1000 張要怎麼安排？"],
+    ["trade-review", 1249, 2, "檢討交易績效、執行品質和學到的教訓。", "給它你的交易紀錄。", "檢討我這個月的交易"],
+    ["data-pipeline", 1449, 2, "設計並驗證金融資料的收集、清理和轉換流程。", "要自己建資料庫時用。", "設計每天抓台股收盤價的流程"],
+    ["crypto-analysis", 1172, 2, "分析加密貨幣、DeFi 協定、鏈上數據和收益機會。", "給它幣種或協定名稱。", "分析以太幣的鏈上數據"],
+  ]},
+  { prefix:"/", cat:"投資與交易", src:"專案本機", items:[
+    ["backtest-expert", 3654, 2, "系統化回測的專業指引，著重壓力測試和驗證策略是否可靠。", "開發或驗證量化策略時用。", "幫我檢查這個回測有沒有過度最佳化"],
+    ["backtesting-frameworks", 805, 3, "建立可靠的回測系統，處理前視偏差、存活者偏差和交易成本。", "要自己寫回測程式時用。", "幫我寫一個考慮手續費的回測框架"],
+    ["risk-management", 2528, 2, "投資組合層級的風控：回撤管理、曝險上限、熔斷機制。", "內容以加密貨幣交易為主。", "幫交易程式加上最大回撤熔斷"],
+    ["edge-pipeline-orchestrator", 1468, 3, "串起整套 edge 研究流程：找候選、設計、審查、修改、匯出。", "想從頭跑到尾時用；下面幾個 edge 指令是各個步驟。", "跑一次完整的 edge 研究流程"],
+    ["edge-hint-extractor", 736, 2, "從每日市場觀察和新聞反應抽出線索，輸出 hints.yaml。", "流程的線索收集步驟。", "從今天的市場觀察抽出交易線索"],
+    ["edge-concept-synthesizer", 687, 2, "把線索整理成可重複使用的概念，含論點和失效訊號。", "有線索之後、設計策略之前用。", "把這些線索整理成 edge 概念"],
+    ["edge-strategy-designer", 599, 2, "把抽象概念變成策略草稿和不同版本。", "有概念之後用。", "把這個概念設計成策略草稿"],
+    ["edge-strategy-reviewer", 1969, 2, "嚴格審查策略草稿：合理性、過度配適、樣本數、能不能實際執行。", "策略草稿寫好後用。", "審查這份策略草稿"],
+    ["edge-candidate-agent", 1670, 2, "從收盤資料產生美股做多的研究題目並排序，匯出候選規格。", "要接後續策略流程時用。", "從收盤資料找出值得研究的題目"],
+  ]},
+  { prefix:"/financial-analysis:", cat:"投資與交易", src:"外掛 plugin", items:[
+    ["dcf", 905, 3, "建立 DCF 現金流折現估值模型。", "給它公司名稱或代號。", "/financial-analysis:dcf 台積電"],
+    ["comps", 1229, 3, "同業比較分析，列出各公司的估值倍數。", "給它目標公司，可以指定同業。", "/financial-analysis:comps NVDA"],
+    ["competitive-analysis", 92, 3, "做競爭分析簡報：市場定位、對手分析、策略整理。", "給它公司或產業。", "分析外送平台的競爭態勢"],
+    ["lbo", 91, 3, "為私募股權收購建立 LBO 模型。", "給它收購標的和融資假設。", "/financial-analysis:lbo"],
+    ["3-statement-model", 96, 3, "填完損益表、資產負債表、現金流量表三表模型。", "提供 Excel 範本時用。", "幫我填完這份三表模型"],
+    ["debug-model", 140, 2, "檢查財務模型有沒有錯誤。", "附上 Excel 模型。", "檢查這份估值模型哪裡算錯"],
+    ["audit-xls", 1748, 2, "檢查試算表的公式和常見錯誤，可指定範圍、工作表或整份檔案。", "附上 Excel 檔。", "檢查這份 Excel 的公式"],
+    ["clean-data-xls", 790, 2, "清理雜亂的試算表：空白、大小寫、日期格式、重複資料。", "附上要清理的檔案。", "把這份名單的日期格式統一"],
+    ["deck-refresh", 1687, 3, "用新數字更新現有簡報。", "附上舊簡報和新資料。", "用第四季數字更新這份簡報"],
+    ["ib-check-deck", 1109, 2, "檢查投資銀行簡報：各頁數字是否一致、說法是否符合資料。", "簡報交出去之前用。", "檢查這份簡報的數字有沒有矛盾"],
+    ["ppt-template", 331, 2, "把你的 PowerPoint 範本做成可重複使用的 skill。", "附上範本檔。", "把公司範本做成 skill"],
+    ["pptx-author", 506, 3, "直接產生 .pptx 檔，不用開 PowerPoint。", "要輸出檔案時用。", "把分析結果輸出成 pptx"],
+    ["xlsx-author", 501, 2, "直接產生 .xlsx 檔，不用開 Excel。", "要輸出檔案時用。", "把估值結果輸出成 xlsx"],
+  ]},
+  { prefix:"/equity-research:", cat:"投資與交易", src:"外掛 plugin", items:[
+    ["earnings", 1273, 3, "分析一季財報，寫出更新報告。", "給它公司和季度。", "/equity-research:earnings 台積電"],
+    ["earnings-preview", 92, 3, "公布財報前的預覽：預估模型、情境、要看的指標。", "財報公布前用。", "/equity-research:earnings-preview NVDA"],
+    ["initiate", 84, 4, "寫一份完整的首次評等研究報告。", "分 5 個步驟進行，要逐步執行。", "/equity-research:initiate AMD"],
+    ["sector", 89, 3, "產業概況報告：市場動態、主要公司、趨勢。", "給它產業名稱。", "/equity-research:sector 半導體"],
+    ["screen", 103, 3, "篩選股票、產生投資點子。", "給它條件或主題。", "/equity-research:screen 高股息"],
+    ["thesis", 78, 2, "建立或更新投資論點，追蹤重要數據。", "持股或觀察名單都可以用。", "/equity-research:thesis 2330"],
+    ["catalysts", 80, 2, "查看或更新催化劑行事曆：財報日、法說會、產品發表。", "想知道接下來有哪些大事時用。", "/equity-research:catalysts"],
+    ["model-update", 78, 2, "用新財報或財測更新財務模型。", "附上模型和新資料。", "用最新一季更新這份模型"],
+    ["morning-note", 64, 2, "寫晨會筆記：隔夜消息、交易想法、重要事件。", "開盤前用。", "/equity-research:morning-note"],
+  ]},
+  { prefix:"/vercel:", cat:"程式開發", src:"外掛 plugin", items:[
+    ["deploy", 2509, 2, "把目前專案部署到 Vercel。", "預設是預覽版；加 prod 部署正式版。", "/vercel:deploy prod"],
+    ["status", 3352, 1, "查看專案最近的部署、連結狀態和環境概況。", "想確認部署有沒有成功時用。", "/vercel:status"],
+    ["env", 3540, 1, "管理環境變數：列出、下載、新增、移除、比較。", "後面加 list、pull、add、remove 或 diff。", "/vercel:env pull"],
+    ["bootstrap", 1972, 2, "設定需要資料庫、登入等 Vercel 資源的專案。", "剛下載專案、還跑不起來時用。", "/vercel:bootstrap"],
+    ["verification", 2176, 3, "從瀏覽器、API 到資料，驗證整個功能流程。", "做完功能想確認整體能動時用。", "驗證登入流程從頭到尾正常"],
+    ["vercel-cli", 3254, 2, "Vercel 命令列工具的用法。", "要用指令部署、看紀錄、連結專案時用。", "怎麼用 CLI 看部署紀錄？"],
+    ["deployments-cicd", 3300, 2, "部署、升級到正式版、退回舊版和 CI/CD 設定。", "部署出錯或要自動部署時用。", "把正式版退回上一版"],
+    ["vercel-ci", 5172, 2, "每次 push 到 GitHub 時，自動跑 Turborepo 任務。", "專案使用 Turborepo 時用。", "設定 push 後自動跑測試"],
+    ["domains", 2602, 2, "搜尋、註冊、連接、轉移、續約網域。", "想用自己的網址時用。", "把我的網域接到這個專案"],
+    ["env-vars", 3570, 2, "環境變數的完整知識：.env、密鑰、OIDC。", "環境變數設定不清楚時用。", "密鑰該放在哪裡？"],
+    ["react-best-practices", 2345, 2, "React 與 Next.js 效能規則，共 70 條，依影響程度排序。", "寫或檢查 React 程式時用。", "檢查這個元件的效能問題"],
+    ["ai-sdk", 5977, 2, "用 Vercel AI SDK 做聊天、文字生成、工具呼叫。", "要在網站加 AI 功能時用。", "幫網站加一個 AI 聊天框"],
+    ["ai-gateway", 5141, 2, "用同一個入口呼叫多家 AI 模型，可設備援和預算。", "想切換模型或控制花費時用。", "設定模型失敗時自動換另一個"],
+    ["build-agents", 1746, 3, "建立 AI agent 的預設指引。", "想做一個 agent 時用。", "幫我做一個客服 agent"],
+    ["eve", 1464, 3, "用 eve 框架做能長時間運作的 AI agent。", "專案使用 eve 時用。", "用 eve 建立一個 agent"],
+    ["chat-sdk", 3292, 3, "一份程式碼做出多平台聊天機器人：Slack、Telegram、Discord 等。", "要做聊天機器人時用。", "做一個 Telegram 機器人"],
+    ["workflow", 11630, 2, "做可暫停、可重試的長時間工作流程。", "流程很長、中途不能掉時用。", "做一個會等人審核的流程"],
+    ["create-a-backend", 1924, 2, "後端架構指引，幫你選擇適合的服務。", "規劃 API 或後端時用。", "這個 App 的後端該怎麼設計？"],
+    ["vercel-functions", 15062, 2, "Vercel Functions 的執行環境、時間和大小限制、串流。", "寫 API 或遇到逾時的時候用。", "我的 API 為什麼逾時？"],
+    ["vercel-services", 3316, 2, "在同一個專案放多個前端和後端。", "例如 Next.js 加 Python 後端。", "把前端和 Python API 放在一起部署"],
+    ["microfrontends", 1539, 2, "把一個網站拆成多個獨立部署的前端。", "多個團隊共用一個網站時用。", "把部落格拆成獨立專案"],
+    ["daemons", 5311, 2, "用 Dockerfile 建立長時間執行的背景程式。", "需要一直在背景跑的程式時用。", "部署一個佇列處理程式"],
+    ["queues", 2753, 2, "訊息佇列：重試、延遲、避免重複處理。", "工作要排隊慢慢處理時用。", "把寄信改成排隊處理"],
+    ["vercel-schedules", 4630, 2, "定時或在指定時間執行函式。", "需要排程工作時用。", "每天早上 8 點自動抓資料"],
+    ["vercel-storage", 7367, 2, "選擇和設定儲存服務：檔案、設定值、Postgres、Redis。", "要存資料或檔案時用。", "使用者上傳的圖片要存哪裡？"],
+    ["runtime-cache", 2664, 2, "各區域的暫存快取，可用標籤清除。", "想減少重複查詢時用。", "把 API 結果快取 5 分鐘"],
+    ["cdn-caching", 6254, 2, "找出 CDN 快取問題：命中率、內容過舊、重新驗證。", "網站更新了卻看到舊內容時用。", "為什麼網頁一直是舊的？"],
+    ["routing-middleware", 3398, 2, "在請求到達頁面前攔截、改寫或轉址。", "要依地區或登入狀態轉址時用。", "沒登入就轉到登入頁"],
+    ["auth", 7160, 2, "整合登入功能：Clerk、Better Auth、Auth0 等。", "網站需要會員登入時用。", "幫網站加上 Google 登入"],
+    ["vercel-connect", 6443, 2, "安全取得第三方服務的授權憑證。", "要代替使用者連接其他服務時用。", "讓 App 連接使用者的 Slack"],
+    ["access-protected-vercel-deployment", 2119, 2, "存取有登入保護的 Vercel 部署並測試。", "自動測試被登入頁擋住時用。", "測試這個受保護的預覽網址"],
+    ["vercel-firewall", 8198, 2, "防火牆：擋 DDoS、限制流量、封鎖 IP。", "網站被攻擊或想限流時用。", "限制每個 IP 每分鐘 60 次"],
+    ["botid", 1992, 2, "防止機器人使用特定頁面或 API。", "註冊或結帳頁被機器人濫用時用。", "保護註冊 API 不被機器人濫用"],
+    ["client-side-security", 1788, 2, "用 CSP 和頁面監控，保護瀏覽器端執行的內容。", "要設定或除錯 CSP 時用。", "幫網站加上 CSP"],
+    ["vercel-flags", 4590, 2, "功能開關、A/B 測試、逐步開放新功能。", "想先給部分使用者試用時用。", "新首頁先開放給 10% 的人"],
+    ["flags-sdk", 7496, 2, "在 Next.js 或 SvelteKit 程式裡實作功能開關。", "要寫功能開關的程式碼時用。", "用 flags 套件加一個開關"],
+    ["marketplace", 2760, 2, "尋找並安裝第三方整合服務。", "需要資料庫、監控等服務時用。", "幫專案裝一個 Postgres"],
+    ["vercel-tracing", 3668, 2, "設定 OpenTelemetry 追蹤，查看請求花了多少時間。", "想知道慢在哪裡時用。", "幫專案加上追蹤"],
+    ["custom-metrics", 2629, 2, "送出並查詢自訂指標。", "想統計自己的數據時用。", "記錄每天產生幾份報告"],
+    ["vercel-sandbox", 14437, 2, "在隔離的微型虛擬機裡執行不信任的程式碼。", "要執行 AI 產生的程式碼時用。", "安全執行使用者送來的程式"],
+    ["offload-to-sandbox", 7319, 2, "把大型建置和測試搬到雲端沙盒執行。", "電腦跑不動時用。", "把完整測試搬到雲端跑"],
+    ["vercel-agent", 1594, 2, "Vercel Agent 的設定：程式審查、資安審查、調查正式環境問題。", "要啟用 Vercel Agent 時用。", "怎麼開啟 Vercel 自動審查？"],
+    ["is-agentic", 1146, 1, "評分網站或 MCP 端點對 AI agent 的友善程度。", "想讓 AI 更容易使用你的網站時用。", "檢查我的網站適不適合 AI 使用"],
+    ["knowledge-update", 3994, 1, "更正 Claude 對 Vercel 的過時知識。", "開始對話時會自動載入，通常不用自己打。", "Vercel 最近有什麼新功能？"],
+  ]},
+  { prefix:"/figma:", cat:"視覺化與小工具", src:"外掛 plugin", items:[
+    ["figma-design-to-code", 1126, 3, "把 Figma 設計轉成程式碼。", "貼上 Figma 連結。", "照這個 Figma 連結做出頁面"],
+    ["figma-generate-design", 10846, 3, "把網頁或 App 畫面轉進 Figma。", "說明要轉哪個頁面。", "把首頁畫進 Figma"],
+    ["figma-generate-library", 6889, 3, "從程式碼建立 Figma 設計系統：變數、元件庫。", "專案已有元件時用。", "把專案元件建成 Figma 元件庫"],
+    ["figma-generate-diagram", 2836, 2, "在 FigJam 產生流程圖等圖表。", "描述流程即可。", "把登入流程畫成流程圖"],
+    ["figma-create-new-file", 511, 1, "建立新的 Figma、FigJam 或 Slides 檔案。", "需要空白檔案時用。", "開一個新的 FigJam"],
+    ["figma-use", 9945, 2, "在 Figma 裡讀寫內容的基礎 skill。", "Claude 操作 Figma 前會自動先讀。", "把這個按鈕改成藍色"],
+    ["figma-use-figjam", 1911, 2, "操作 FigJam 白板。", "要編輯白板時用。", "在 FigJam 加上便利貼"],
+    ["figma-use-slides", 5722, 2, "操作 Figma Slides 簡報。", "要編輯 Figma 簡報時用。", "幫這份 Figma 簡報加一頁"],
+    ["figma-use-motion", 2608, 2, "在 Figma 裡製作動畫：關鍵影格、緩動、時間長度。", "想讓設計動起來時用。", "讓這個圖示淡入"],
+    ["figma-implement-motion", 6806, 2, "把 Figma 動畫轉成程式碼。", "設計稿已有動畫時用。", "把這個動畫做成 CSS"],
+    ["figma-3d-transforms", 4445, 2, "加上或修改 3D 效果：深度、透視、傾斜。", "想要立體感時用。", "讓這張卡片有立體傾斜效果"],
+    ["figma-shaders", 1747, 2, "製作或修改 Figma 著色器效果。", "想做特殊材質或光影時用。", "做一個流動漸層效果"],
+    ["figma-generative-plugins", 1536, 2, "製作或修改 Figma 生成式外掛。", "想自動化 Figma 操作時用。", "做一個自動產生色票的外掛"],
+    ["figma-code-connect", 7357, 2, "把 Figma 元件對應到程式碼元件。", "設計系統要和程式同步時用。", "把按鈕元件對應到程式碼"],
+    ["figma-code-workflows", 1269, 2, "把本機 HTML 或專案檔匯入 Figma。", "想在 Figma 編輯現有網頁時用。", "把這個 HTML 匯入 Figma"],
+    ["figma-spec", 1708, 2, "建立、閱讀、編輯 Figma 規格文件，例如 PRD。", "規格寫在 Figma 時用。", "在 Figma 寫一份產品需求文件"],
+    ["figma-swiftui", 1112, 2, "在 SwiftUI 和 Figma 之間互相轉換。", "做 iPhone 或 iPad App 時用。", "把這個設計做成 SwiftUI"],
+  ]},
+  { prefix:"/", cat:"視覺化與小工具", src:"使用者全域", items:[
+    ["remotion-create", 853, 3, "建立新的 Remotion 影片。", "描述影片內容。", "/remotion-create 30 秒產品介紹"],
+    ["remotion-studio", 464, 1, "預覽並編輯影片。", "影片建立後用。", "/remotion-studio"],
+    ["remotion-render", 823, 1, "輸出成影片、音檔或靜態圖。", "預覽沒問題後用。", "/remotion-render"],
+    ["remotion-captions", 319, 2, "加上字幕並調整樣式。", "影片需要字幕時用。", "幫影片加上中文字幕"],
+    ["remotion-maps", 282, 2, "製作地圖動畫影片。", "要顯示路線或地點時用。", "做一段環島路線動畫"],
+    ["remotion-elements", 1418, 2, "尋找並匯入別人分享的元件。", "不想從頭做特效時用。", "找一個字卡動畫元件"],
+    ["remotion-markup", 3879, 2, "撰寫 Remotion 程式碼的最佳做法。", "寫影片程式時用。", "檢查這段影片程式的寫法"],
+    ["remotion-interactivity", 4165, 2, "調整程式結構，讓內容能在 Studio 裡直接編輯。", "想用滑鼠調整影片時用。", "讓標題可以在 Studio 裡改"],
+    ["remotion-multimedia", 172, 2, "搭配 Mediabunny 處理影音檔。", "要讀取或轉換影音時用。", "讀出這支影片的長度"],
+    ["remotion-saas", 292, 3, "用 Remotion 做一個影片 App。", "想做產生影片的網站時用。", "做一個自動產生影片的網站"],
+    ["remotion-docs", 419, 1, "搜尋 Remotion 官方文件。", "有用法問題時用。", "Remotion 怎麼加音樂？"],
+    ["remotion-best-practices", 1435, 1, "Remotion 的總入口，會轉到適合的 skill。", "不知道該用哪個時用。", "幫我用 Remotion 做影片"],
+    ["remotion-license", 1589, 1, "了解 Remotion 授權、購買公司授權。", "公司使用前先看。", "我需要買授權嗎？"],
+    ["remotion-upgrade", 524, 1, "升級 Remotion 和相關 skill。", "版本太舊時用。", "/remotion-upgrade"],
+  ]},
+  { prefix:"/hyperframes:", cat:"視覺化與小工具", src:"外掛 plugin", items:[
+    ["hyperframes-cli", null, 2, "HyperFrames 命令列工具：建立專案、檢查等。", "要用指令操作影片專案時用。", "建立一個新的影片專案"],
+    ["hyperframes-registry", null, 2, "約 450 個現成的影片元件。", "想直接套用轉場或字卡時用。", "找一個適合的轉場效果"],
+    ["media-use", null, 2, "幫影片取得或製作素材。", "影片缺圖片、音樂等素材時用。", "幫影片找背景音樂"],
+    ["slideshow", null, 3, "製作 HyperFrames 簡報。", "想做有動畫的簡報時用。", "做一份 5 頁的動態簡報"],
+    ["reverse-any-video", null, 3, "把任何影片檔重做成可編輯的專案。", "附上影片檔。", "把這支 mp4 重做成可編輯版本"],
+    ["style-sampling", null, 3, "沿用成功影片的風格，做新的一集。", "有參考影片時用。", "照這支影片的風格做下一集"],
+    ["figma", null, 2, "把 Figma 設計帶進 HyperFrames 影片。", "貼上 Figma 連結。", "把這個設計做成影片"],
+    ["remotion-to-hyperframes", null, 3, "把現有的影片程式或素材帶進 HyperFrames。", "已有 Remotion 專案時用。", "把這個 Remotion 專案轉過來"],
+  ]},
+  { prefix:"/ui-ux-pro-max:", cat:"視覺化與小工具", src:"外掛 plugin", items:[
+    ["banner-design", 1947, 2, "設計社群、廣告、網站、印刷用的 banner。", "說明用途和尺寸。", "做一張 IG 活動 banner"],
+    ["brand", 1088, 2, "品牌語氣、視覺識別和一致性管理。", "要建立或檢查品牌風格時用。", "幫我的 App 定義品牌語氣"],
+    ["design", 4363, 3, "綜合設計：品牌識別、logo、介面樣式。", "需要一整套設計時用。", "幫我的品牌設計 logo"],
+    ["design-system", 2059, 2, "建立設計系統：顏色、間距、字型變數和元件規格。", "專案的樣式很亂時用。", "幫專案整理設計變數"],
+    ["slides", 477, 2, "製作有圖表的 HTML 簡報。", "給它主題和重點。", "做一份專題成果簡報"],
+    ["ui-styling", 3040, 2, "用 shadcn/ui 和 Tailwind 做好看又好用的介面。", "專案使用 React 和 Tailwind 時用。", "用 shadcn/ui 重做這個表單"],
+  ]},
+  { prefix:"/example-skills:", cat:"寫作與文件", src:"外掛 plugin", items:[
+    ["slack-gif-creator", 2178, 2, "製作適合 Slack 的動圖。", "描述想要的動作。", "做一個慶祝上線的 GIF"],
+    ["brand-guidelines", 621, 1, "套用 Anthropic 官方配色和字型。", "想要 Anthropic 風格時用。", "把這份簡報換成 Anthropic 風格"],
+    ["internal-comms", 420, 1, "撰寫公司內部公告和各種溝通文件。", "說明對象和內容。", "寫一份專案進度更新"],
+  ]},
+  { prefix:"/superpowers:", cat:"程式開發", src:"外掛 plugin", items:[
+    ["using-superpowers", 883, 1, "說明怎麼尋找和使用 skill。", "每次開始對話時會自動載入，不用自己打。", "/superpowers:using-superpowers"],
+    ["receiving-code-review", 1712, 2, "收到審查意見後，先查證再修改。", "別人給了 review 意見時用。", "這些審查意見幫我判斷要不要改"],
+    ["diagnosing-superpowers", 1922, 2, "檢查 superpowers 流程為什麼出問題。", "Claude 重複做事或沒照計畫走時用。", "剛剛為什麼沒有照計畫做？"],
+  ]},
+  { prefix:"/", cat:"寫作與文件", src:"專案本機", items:[
+    ["grad-shushen", 1772, 2, "台灣資工、電機相關研究所推甄的書審助手：自傳、讀書計畫、研究計畫、面試。", "給它你的經歷和目標系所。", "幫我看一下我的讀書計畫"],
+  ]},
+  { prefix:"/my-writing-style:", cat:"寫作與文件", src:"外掛 plugin", items:[
+    ["my-writing-style", null, 1, "用你個人的寫作風格寫文章。", "想讓文字像自己寫的時用。", "用我的風格寫這篇心得"],
+  ]},
+  { prefix:"/taste-skill:", cat:"寫作與文件", src:"外掛 plugin", items:[
+    ["taste-copywriting", 642, 1, "用平易的文字寫網站和介面文案。", "寫按鈕、表單、錯誤訊息、產品介紹時用。", "把這個錯誤訊息改得更好懂"],
+  ]}
+];
+PACKS.forEach(p => p.items.forEach(([name, load, run, desc, usage, ex]) =>
+  BUILTIN.push({ name, cmd: p.prefix + name, cat: p.cat, src: p.src, load, run, desc, usage, examples: [ex], tokNote: "" })));
+
+/* ================================================================
    Token 估算
    格式："skill 名稱": [載入 token, 執行等級, "說明（選填）"]
    載入 token：呼叫 skill 時讀進對話的 SKILL.md 大小。依 2026-12-22 本機檔案字數估算
@@ -670,7 +912,7 @@ const TOKENS = {
   "document-skills":[null,2,"docx／pdf／xlsx 約 2–3k，pptx 約 8k"],
   "frontend-design":[2600,2], "canvas-design":[3315,2], "algorithmic-art":[5481,2], "theme-factory":[867,1],
   "web-artifacts-builder":[853,3,"要建置多元件的網頁專案"], "webapp-testing":[1072,2],
-  "doc-coauthoring":[4393,3,"多輪共同撰寫"], "mcp-builder":[3081,3], "其他範例 skills":[null,2],
+  "doc-coauthoring":[4393,3,"多輪共同撰寫"], "mcp-builder":[3081,3],
   "MarkItDown":[null,1,"轉檔本身不花 token，轉出的內容讀進對話才算"],
   "Chrome DevTools MCP":[null,2,"每次截圖或頁面快照約 1–3 千 token"],
   "Playwright MCP":[null,2,"每次頁面快照約 1–3 千 token"],
@@ -700,13 +942,16 @@ const TOKENS = {
   "claude-approvals":[null,1], "eval-builder":[null,4,"會用 repo 歷史資料跑大量評測"],
   "loop":[null,3,"每跑一次就算一次，次數越多越貴"], "schedule":[null,1,"設定本身便宜，但每次排程執行都會另外花用量"],
   "update-config":[null,1], "keybindings-help":[null,1], "fewer-permission-prompts":[null,2,"要掃描過去的對話紀錄"],
-  "plugin-authoring":[null,2]
+  "plugin-authoring":[null,2],
+  "security-audit":[11059,4,"完整檢查整個專案很貴；只看單一檔案會少很多"], "stop-slop":[730,1],
+  "task-observer":[11378,1,"會在工作過程中持續記錄，多花一些用量"],
+  "Trail-Code":[null,1,"建立地圖在本機執行；trail init 才會另外用到 Claude"], "agency-agents（專家角色）":[null,2,"每用一個角色就開一個 sub-agent"]
 };
 const fmtK = n => n == null || n === "" ? "—" : n >= 1000 ? (n/1000).toFixed(1) + "k" : String(n);
 const withTok = s => {
   const t = TOKENS[s.name] || [];
   const run = s.run !== undefined && s.run !== "" ? +s.run : t[1];
-  return {...s, load: s.load !== undefined && s.load !== "" ? +s.load : t[0], run, tokNote: s.tokNote || t[2]};
+  return {...s, load: s.load === null ? null : s.load !== undefined && s.load !== "" ? +s.load : t[0], run, tokNote: s.tokNote ?? t[2]};
 };
 const lvlBadge = run => {
   const L = RUN_LEVELS[run];
@@ -721,9 +966,11 @@ const LS_KEY = "skills-map-custom-v1";
 const loadCustom = () => { try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch { return []; } };
 const saveCustom = list => localStorage.setItem(LS_KEY, JSON.stringify(list));
 let custom = loadCustom();
-const allSkills = () => [...BUILTIN.map(s => withTok({...s, builtin:true})), ...custom.map((s,i) => withTok({...s, builtin:false, idx:i}))];
+const allSkills = () => [...BUILTIN.map((s,i) => withTok({...s, builtin:true, idx:i})), ...custom.map((s,i) => withTok({...s, builtin:false, idx:i}))];
 
-let state = { q:"", cat:null, src:null, run:null, sort:"" };
+const VIEW_KEY = "skills-map-view";
+const loadView = () => { try { return localStorage.getItem(VIEW_KEY) === "compact" ? "compact" : "notes"; } catch { return "notes"; } };
+let state = { q:"", cat:null, src:null, run:null, sort:"", view: loadView() };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const color = cat => CATS[cat] || CATS["其他"];
@@ -783,8 +1030,10 @@ function renderGrid(){
   if (state.sort === "load-desc") list.sort((a,b) => num(b.load,-1) - num(a.load,-1));
   $("count").textContent = `顯示 ${list.length} 個 skill（共 ${allSkills().length} 個，其中 ${custom.length} 個為你自訂）`;
   if (!list.length){ $("grid").innerHTML = `<div class="empty">找不到符合的 skill。</div>`; return; }
+  $("grid").className = "grid" + (state.view === "notes" ? " notes" : "");
+  if (state.view === "notes") return renderNotes(list);
   $("grid").innerHTML = list.map(s => `
-    <div class="skill" style="--c:${color(s.cat)}" data-key="${s.builtin ? "b:"+BUILTIN.indexOf(BUILTIN.find(b=>b.name===s.name)) : "c:"+s.idx}">
+    <div class="skill" style="--c:${color(s.cat)}" data-key="${keyOf(s)}">
       <div class="name">${esc(s.name)}</div>
       <code>${esc(s.cmd)}</code>
       <div class="desc">${esc(s.desc)}</div>
@@ -795,9 +1044,58 @@ function renderGrid(){
   $("grid").querySelectorAll(".skill").forEach(el => el.onclick = () => openDetail(el.dataset.key));
 }
 
+const keyOf = s => (s.builtin ? "b:" : "c:") + s.idx;
+// 有斜線指令就複製指令；沒有的（MCP、命令列工具）複製第一個範例說法
+const copyText = s => (s.cmd.match(/^\/[\w:.-]+/) || [])[0] || (s.examples || [])[0] || s.cmd;
+
+const ICONS = {
+  "寫作與文件":   '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 11h6M9 14h6M9 17h4"/>',
+  "研究與決策":   '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M8 10.5h5M10.5 8v5"/>',
+  "程式開發":     '<rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="m8.5 9-3 3 3 3M15.5 9l3 3-3 3M13 8l-2 8"/>',
+  "Git 與 PR":    '<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.500v9M18 10.500c0 4-6 3-11 6.5"/>',
+  "自動化與排程": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  "Claude 設定":  '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h9M17 18h3"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>',
+  "瀏覽器與電腦": '<rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M2.5 9h19M5.5 6.500h.01M8 6.500h.01M10.5 6.500h.01"/>',
+  "視覺化與小工具":'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="m3.5 18 5.5-5 3.5 3 3.5-4 5 5"/>',
+  "投資與交易":   '<path d="M3 3v18h18M6.5 16l4-5 3.5 3 6-8M16 6h4v4"/>',
+  "其他":         '<circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M2.5 19c0-7 11-7 11 0M15 14c4-1 6.5 1.5 6.5 5"/>'
+};
+
+function renderNotes(list){
+  const grouped = !state.sort;
+  if (grouped){
+    const order = Object.keys(CATS), at = c => { const i = order.indexOf(c); return i < 0 ? 99 : i; };
+    list.sort((a,b) => at(a.cat) - at(b.cat) || (a.cat === b.cat ? 0 : a.cat < b.cat ? -1 : 1));
+  }
+  const total = {}; list.forEach(s => total[s.cat] = (total[s.cat]||0) + 1);
+  let last = null;
+  $("grid").innerHTML = list.map((s,i) => {
+    const L = RUN_LEVELS[s.run], ex = s.examples || [];
+    const head = grouped && s.cat !== last ? `<h2 class="sec">${esc(s.cat)}<small>${total[s.cat]} 個</small></h2>` : "";
+    last = s.cat;
+    return head + `
+    <article class="note" data-key="${keyOf(s)}">
+      <span class="no">${i+1}</span>
+      <div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[s.cat] || ICONS["其他"]}</svg>
+        <h3><button title="看詳細資訊">${esc(s.name)}</button></h3>
+        <div class="use">${L ? `${"●".repeat(s.run)}${"○".repeat(4-s.run)} ${L.label}` : "用量未估算"}${s.load ? `・載入 ${fmtK(s.load)}` : ""}</div>
+        <ul>
+          <li><b>用途</b>${esc(s.desc)}</li>
+          ${s.usage ? `<li><b>用法</b>${esc(s.usage)}</li>` : ""}
+          ${ex.length ? `<li><b>範例</b>${ex.slice(0,2).map(e => `「${esc(e)}」`).join("")}</li>` : ""}
+          ${s.note ? `<li class="warn"><b>注意</b>${esc(s.note)}</li>` : ""}
+        </ul></div>
+      <button class="cp" title="複製：${esc(copyText(s))}">${esc(s.cmd)}<span>複製</span></button>
+    </article>`; }).join("");
+  $("grid").querySelectorAll(".note").forEach(el => {
+    el.onclick = () => { if (!String(getSelection())) openDetail(el.dataset.key); };
+    el.querySelector(".cp").onclick = e => { e.stopPropagation(); copy(copyText(getByKey(el.dataset.key))); };
+  });
+}
+
 function getByKey(key){
   const [t,i] = key.split(":");
-  return withTok(t === "b" ? {...BUILTIN[+i], builtin:true} : {...custom[+i], builtin:false, idx:+i});
+  return withTok(t === "b" ? {...BUILTIN[+i], builtin:true, idx:+i} : {...custom[+i], builtin:false, idx:+i});
 }
 
 function openDetail(key){
@@ -825,7 +1123,7 @@ function openDetail(key){
       <button class="primary" id="closeBtn">關閉</button>
     </div>`;
   dlg.querySelector("#closeBtn").onclick = () => dlg.close();
-  dlg.querySelector("#copyCmd").onclick = () => copy(s.cmd.split(" ")[0]);
+  dlg.querySelector("#copyCmd").onclick = () => copy(copyText(s));
   if (!s.builtin){
     dlg.querySelector("#editBtn").onclick = () => openForm(s.idx);
     dlg.querySelector("#delBtn").onclick = () => {
@@ -889,6 +1187,10 @@ function render(){ renderBars(); renderSrc(); renderRunBars(); renderGrid(); }
 
 $("q").oninput = e => { state.q = e.target.value.trim(); renderGrid(); };
 $("sort").onchange = e => { state.sort = e.target.value; renderGrid(); };
+const viewBtns = document.querySelectorAll(".views button");
+const markView = () => viewBtns.forEach(b => b.setAttribute("aria-pressed", b.dataset.view === state.view));
+viewBtns.forEach(b => b.onclick = () => { state.view = b.dataset.view; try { localStorage.setItem(VIEW_KEY, state.view); } catch {} markView(); renderGrid(); });
+markView();
 $("addBtn").onclick = () => openForm();
 $("exportBtn").onclick = () => {
   if (!custom.length) return toast("目前沒有自訂的 skill 可以匯出");
