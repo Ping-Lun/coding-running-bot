@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 
-const WHO = ['dou', 'hu', 'lu', 'lin', 'lan'];
+const WHO = ['dou', 'hu', 'lu', 'lin', 'lan', 'yun', 'wa', 'pi', 'bi'];
 const DEFAULTS = { push: true, waterEvery: 60, waterGoal: 8, workAt: '09:00', lunchAt: '12:00', snackAt: '15:30', offAt: '18:00', briefAt: '07:24', daily: true };
 const pad = n => String(n).padStart(2, '0');
 const dayOf = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -103,7 +103,7 @@ module.exports = function createLife({ root, config, weatherText, getNews, getSe
     return ['現在：' + new Date().toLocaleString('zh-TW', { hour12: false, weekday: 'long' }) + '（日期 ' + d + '）', '天氣：' + (weatherText() || '沒有資料'),
       '一週內行程：' + (S.events.filter(e => e.day >= d && e.day <= dayOf(week)).map(e => e.day + ' ' + (e.time || '') + ' ' + e.text).join('；') || '沒有'),
       '還沒打勾的待辦：' + (S.todos.filter(t => !t.doneAt).slice(-30).map(t => '[' + t.who + '] ' + t.text + (t.due ? '（' + t.due + '）' : '')).join('；') || '沒有')].join('\n'); };
-  const CREW = '員工代號：dou=黑糖（主管、規劃）、hu=阿虎（寫程式）、lu=鹿鹿（找資料、閱讀）、lin=鱗鱗（電腦、執行）、lan=藍藍（上網、對外、寄送）。';
+  const CREW = '員工代號：dou=黑糖（主管、規劃）、hu=阿虎（寫程式）、lu=鹿鹿（找資料、閱讀）、lin=鱗鱗（電腦、執行）、lan=藍藍（上網、對外、寄送）、yun=雲雲（設計、畫面）、wa=青青（測試、檢查）、pi=琵琵（寫文件、報告）、bi=小鼻（審查、把關）。';
 
   function plainBrief(why) {   // 不扣 token 的簡易晨報
     const d = dayOf(), ev = S.events.filter(e => e.day === d).map(e => (e.time ? e.time + ' ' : '') + e.text), w = weatherText() || '', bring = [];

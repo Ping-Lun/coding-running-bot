@@ -1,7 +1,7 @@
 // 3D AI 辦公室：場景、角色、動畫。所有模型都是用程式捏出來的，沒有外部模型檔。
 // 用法：const office = createOffice(stageEl, { onPoke }); office.setState([{ s: session, color }]); office.setQuota(剩餘%); office.setWeather('短暫雨')
 import * as T from './vendor/three.min.js';
-import { createCrew } from './crew.js';
+import { createCrew, ROOM, PX, P, BAG, FRONT, AISLE } from './crew.js';
 
 const FONT = '"Noto Sans TC","Microsoft JhengHei",sans-serif';
 const TAU = Math.PI * 2;
@@ -15,26 +15,41 @@ export const STAFF = {
   lu:   { name: '鹿鹿', kind: '梅花鹿', job: '找資料', desc: '讀檔案時捧著書，搜尋時拿放大鏡，在書櫃前找你要的內容。' },
   lin:  { name: '鱗鱗', kind: '穿山甲', job: '跑指令', desc: '顧機房的。執行指令和測試時會拉搖桿，後面的機櫃燈跟著閃。' },
   lan:  { name: '藍藍', kind: '台灣藍鵲', job: '上網、發布', desc: '上網查資料時轉地球儀，發布或推送成果時發射火箭。' },
+  yun:  { name: '雲雲', kind: '雲豹', job: '做畫面', desc: '管網頁和版面的樣子。改到 HTML、CSS 或圖檔時換她上場，桌上永遠有一排色鉛筆。' },
+  wa:   { name: '青青', kind: '台北樹蛙', job: '測試、抓蟲', desc: '跑測試和檢查的時候由他接手，抓到的 Bug 都收進桌上的玻璃罐。' },
+  pi:   { name: '琵琵', kind: '黑面琵鷺', job: '寫文件', desc: '說明文件、筆記和報告都歸他管，用長長的嘴巴挑錯字。' },
+  bi:   { name: '小鼻', kind: '白鼻心', job: '審查', desc: '比對修改內容、看紀錄的時候請他把關，鼻子很靈，哪裡怪怪的一聞就知道。' },
   boss: { name: '老闆', kind: '台灣獼猴', job: '就是你', desc: '按「老闆來了」就會走進辦公室，大家列隊迎接。進來以後點地板，可以帶著他到處走、突襲聊八卦的員工。' },
   cat:  { name: '年糕', kind: '三花貓', job: '辦公室貓', desc: '散步、抓癢、跳上桌、跟著開會。偶爾推倒杯子或踩鍵盤，員工要來收拾。' },
   bots: { name: '小幫手', kind: '三台小機器人', job: '跑腿', desc: '工作太多時，Claude 會派出小幫手分頭處理。平常在右下角充電。' },
 };
 // 每個狀態由誰負責、黑糖站哪裡（x, z）、面向哪裡、擺什麼姿勢
 const JOBS = {
-  idle:       { at: [-2.7, 3.7], look: [-1.2, 9], pose: 'sleep', emote: 'Zzz' },
-  thinking:   { at: [0, .6], look: [.6, 9], pose: 'think', emote: '…' },
-  planning:   { at: [2.55, -4.2], look: [.4, 2], pose: 'point' },
-  reading:    { who: 'lu', act: 'read', at: [-2.2, -1.5], look: [-5.4, -1.2], pose: 'hold' },
-  searching:  { who: 'lu', act: 'search', at: [-2.2, -1.5], look: [-5.4, -1.2], pose: 'hold' },
-  editing:    { who: 'hu', act: 'type', at: [-2.8, 1.5], look: [-5.4, 2.8], pose: 'hold' },
-  running:    { who: 'lin', act: 'crank', at: [2.4, -1.6], look: [5.4, -1.2], pose: 'hold' },
-  web:        { who: 'lan', act: 'globe', at: [2.8, 1.5], look: [5.4, 2.8], pose: 'hold' },
-  publishing: { who: 'lan', act: 'launch', at: [2.8, 1.5], look: [5.4, 2.8], pose: 'cheer' },
-  delegating: { at: [0, -1.4], look: [.4, 9], pose: 'point' },
-  waiting:    { at: [0, 3.9], look: [0, 14], pose: 'wave', emote: '!' },
-  done:       { at: [0, 1.4], look: [0, 14], pose: 'cheer' },
-  working:    { at: [0, .6], look: [.6, 9], pose: 'hold' },
+  idle:       { at: [BAG[0], BAG[1] + .35], look: [-1.2, 14], pose: 'sleep', emote: 'Zzz' },
+  thinking:   { at: [0, .6], look: [.6, 14], pose: 'think', emote: '…' },
+  planning:   { at: [3.1, -4.2], look: [.4, 2], pose: 'point' },
+  reading:    { who: 'lu', act: 'read', at: [-4.2, -1.5], look: [-7.4, -1.2], pose: 'hold' },
+  searching:  { who: 'lu', act: 'search', at: [-4.2, -1.5], look: [-7.4, -1.2], pose: 'hold' },
+  editing:    { who: 'hu', act: 'type', at: [-4.6, 1.5], look: [-7.4, 2.8], pose: 'hold' },
+  running:    { who: 'lin', act: 'crank', at: [4.4, -1.6], look: [7.4, -1.2], pose: 'hold' },
+  web:        { who: 'lan', act: 'globe', at: [4.6, 1.5], look: [7.4, 2.8], pose: 'hold' },
+  publishing: { who: 'lan', act: 'launch', at: [4.6, 1.5], look: [7.4, 2.8], pose: 'cheer' },
+  // 這四種是從「改哪種檔案、跑什麼指令」再細分出來的，見 jobKey
+  styling:    { who: 'yun', act: 'type', at: [-5.7, 2.9], look: [-7.4, 5], pose: 'hold' },
+  testing:    { who: 'wa', act: 'type', at: [-2.4, 3.6], look: [-4.6, 5], pose: 'hold' },
+  writing:    { who: 'pi', act: 'type', at: [2.4, 3.6], look: [4.6, 5], pose: 'hold' },
+  reviewing:  { who: 'bi', act: 'think', at: [5.7, 2.9], look: [7.4, 5], pose: 'hold' },
+  delegating: { at: [0, -1.4], look: [.4, 14], pose: 'point' },
+  waiting:    { at: [0, 4.7], look: [0, 20], pose: 'wave', emote: '!' },
+  done:       { at: [0, 1.4], look: [0, 20], pose: 'cheer' },
+  working:    { at: [0, .6], look: [.6, 14], pose: 'hold' },
 };
+function jobKey(s) {
+  const a = String(s.action || '');
+  if (s.phase === 'editing') return /\.(html?|css|scss|less|svg|png|jpe?g|vue)\b/i.test(a) ? 'styling' : /\.(md|mdx|txt|docx?|rst)\b/i.test(a) ? 'writing' : 'editing';
+  if (s.phase === 'running') return /\btest|\bcheck|\bverify|\blint|測試|驗證/i.test(a) ? 'testing' : /\bdiff\b|\breview|\bgit (log|status|show)|\bcompare|審查|比對/i.test(a) ? 'reviewing' : 'running';
+  return JOBS[s.phase] ? s.phase : 'working';
+}
 
 // 現在幾點（?hour=14 可以預覽不同時段的光線）
 // 今天的日出日落（預設臺中，誤差幾分鐘內）
@@ -75,7 +90,7 @@ function put(parent, geo, material, [x = 0, y = 0, z = 0] = [], o = {}) {
   parent.add(m); return m;
 }
 const box = (p, w, h, d, m, pos, o = {}) => put(p, new T.RoundedBoxGeometry(w, h, d, 2, Math.min(o.rad ?? .06, w / 2.01, h / 2.01, d / 2.01)), typeof m === 'string' ? mat(m) : m, pos, o);
-const ball = (p, r, m, pos, o) => put(p, r < .1 ? new T.SphereGeometry(r, 12, 9) : r < .3 ? new T.SphereGeometry(r, 18, 13) : new T.SphereGeometry(r, 32, 22), typeof m === 'string' ? mat(m) : m, pos, o);
+const ball = (p, r, m, pos, o) => put(p, r < .1 ? new T.SphereGeometry(r, 12, 9) : r < .3 ? new T.SphereGeometry(r, 18, 13) : new T.SphereGeometry(r, 32, 22), typeof m === 'string' ? mat(m) : m, pos, r < .07 ? { cast: false, ...o } : o);
 const cyl = (p, r1, r2, h, m, pos, o) => put(p, new T.CylinderGeometry(r1, r2, h, r1 > 1 ? 56 : 20), typeof m === 'string' ? mat(m) : m, pos, o);
 const cap = (p, r, len, m, pos, o) => put(p, new T.CapsuleGeometry(r, len, 4, 12), typeof m === 'string' ? mat(m) : m, pos, o);
 const group = (p, [x = 0, y = 0, z = 0] = [], ry = 0) => { const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = ry; p.add(g); return g; };
@@ -138,8 +153,8 @@ function critter(o) {
   const limbs = {};
   for (const s of [-1, 1]) {
     const leg = group(hip, [s * .19, .32, 0]);
-    cap(leg, o.bird ? .05 : .13, .12, o.bird ? mat('#e2622f') : D, [0, -.12, 0]);
-    ball(leg, .15, o.bird ? mat('#e2622f') : D, [0, -.24, .05], { s: [.95, .55, 1.3] });
+    cap(leg, o.bird ? .05 : .13, .12, o.bird ? mat(o.leg || '#e2622f') : D, [0, -.12, 0]);
+    ball(leg, .15, o.bird ? mat(o.leg || '#e2622f') : D, [0, -.24, .05], { s: [.95, .55, 1.3] });
     const arm = group(body, [s * .33, .92, 0]);
     if (o.bird) ball(arm, .2, F, [s * .03, -.26, 0], { s: [.42, 1.45, .85] });
     else {
@@ -152,7 +167,7 @@ function critter(o) {
   const skull = ball(head, .5, o.head ? fur(o.head) : F, [0, .4, 0], { s: [1.1, .95, .98] });
   // 臉
   const eyes = [], arcs = [];
-  const eyeY = .43, eyeX = o.eyeX || .2, eyeZ = o.eyeZ || .44;
+  const eyeY = o.eyeY || .43, eyeX = o.eyeX || .2, eyeZ = o.eyeZ || .44;
   for (const s of [-1, 1]) {
     const e = group(head, [s * eyeX, eyeY, eyeZ]);
     if (o.eyeRing) ball(e, .115, fur(o.eyeRing), [0, 0, -.035], { s: [1, 1.15, .5] });
@@ -256,6 +271,47 @@ const BUILD = {
     box(c.body, .34, .27, .15, '#b56d3a', [.42, .42, .14], { rad: .05, r: [0, 1.15, 0] }); box(c.body, .35, .13, .165, '#95552b', [.425, .5, .145], { rad: .04, r: [0, 1.15, 0] });
     put(c.body, new T.TorusGeometry(.22, .06, 10, 28), fur('#f2c14e'), [0, 1.02, .02], { r: [Math.PI / 2, 0, 0] });
   },
+  // 雲雲：雲豹，雲朵斑紋、長尾巴，紫色貝雷帽和圍裙
+  yun(c) {
+    const K = fur('#7d5c3e'), I = fur('#c79a5e');
+    ears(c, .15, .38, .78, '#f3d9b5'); muzzle(c, fur('#fff3df'), .19);
+    [[.3, .74, -.22, .13], [-.3, .74, -.22, .13], [.44, .46, -.2, .14], [-.44, .46, -.2, .14], [0, .55, -.45, .16], [.24, .3, -.42, .11], [-.24, .3, -.42, .11]].forEach(([x, y, z, q]) => { ball(c.head, q, K, [x, y, z], { s: [1, .85, .6], cast: false }); ball(c.head, q * .66, I, [x * 1.1, y + .01, z * 1.12], { s: [1, .85, .6], cast: false }); });
+    [-1, 1].forEach(s => { cap(c.head, .02, .16, K, [s * .1, .72, .385], { r: [-.8, 0, -s * .15], cast: false }); cap(c.head, .02, .13, K, [s * .46, .38, .26], { r: [0, 0, s * 1.2], cast: false }); });
+    const h = group(c.head, [-.12, .86, 0]); h.rotation.z = .22; ball(h, .4, fur('#8a63b8'), [0, .03, 0], { s: [1.1, .36, 1.05] }); cap(h, .03, .06, fur('#6d4a98'), [0, .2, 0]);
+    lathe(c.body, .3, 1.02, .03, fur('#fff3dc')); lathe(c.body, .24, .8, .05, fur('#a583cf'), 1.9); box(c.body, .3, .16, .05, fur('#8a63b8'), [0, .52, -.44], { rad: .03 }); box(c.body, .46, .42, .06, fur('#a583cf'), [0, .62, .43], { rad: .06 }); box(c.body, .26, .15, .04, fur('#8a63b8'), [0, .56, .47], { rad: .03 });
+    [['#e8605a', -.07], ['#5b8fd6', 0], ['#f2b632', .07]].forEach(([k, x]) => cap(c.body, .018, .12, mat(k), [x, .68, .48], { cast: false }));
+    const t = c.tail = group(c.body, [0, .36, -.38]); for (let i = 0; i < 8; i++) ball(t, .1, i % 2 ? K : c.F, [0, i * .1, -.06 - Math.sin(i * .5) * .2]);
+  },
+  // 青青：台北樹蛙，眼睛長在頭頂，白色實驗袍、黃肚皮
+  wa(c) {
+    [-1, 1].forEach(s => ball(c.head, .2, c.F, [s * .27, .78, .12]));
+    put(c.head, new T.TorusGeometry(.24, .016, 8, 28, Math.PI), mat('#3f6b2a'), [0, .34, .43], { r: [.25, 0, Math.PI], s: [1.15, .55, 1], cast: false }); ball(c.head, .3, fur('#f4eeb0'), [0, .14, .22], { s: [1.25, .5, .9] });
+    [-1, 1].forEach(s => ball(c.head, .014, mat('#3f6b2a'), [s * .05, .5, .482], { cast: false }));
+    lathe(c.body, .3, .98, .012, fur('#f4eeb0')); lathe(c.body, .22, 1.05, .045, fur('#fffdf6'), .5);
+    box(c.body, .15, .13, .04, fur('#e6eef0'), [.29, .74, .32], { rad: .02, r: [0, .75, 0] }); [['#e8605a', 0], ['#5b8fd6', .05]].forEach(([k, x]) => cap(c.body, .014, .1, mat(k), [.27 + x, .82, .345 - x], { cast: false }));
+    const g = group(c.head, [0, .62, 0]); put(g, new T.TorusGeometry(.5, .03, 8, 40), mat('#51606e'), [0, 0, 0], { r: [Math.PI / 2, 0, 0], s: [1.02, .95, 1] }); cyl(g, .08, .1, .09, mat('#ffe08a', { emissive: '#ffc84a', emissiveIntensity: .6 }), [0, 0, .5], { r: [Math.PI / 2, 0, 0] });
+  },
+  // 琵琵：黑面琵鷺，黑臉、湯匙嘴、黃色頸飾，圍巾
+  pi(c) {
+    const K = mat('#2a2628', { roughness: .5 });
+    ball(c.head, .37, K, [0, .38, .19], { s: [1.12, .72, .85] });
+    const b = group(c.head, [0, .3, .48]); b.rotation.x = .42; box(b, .13, .06, .44, K, [0, 0, .18], { rad: .03 }); ball(b, .14, K, [0, 0, .44], { s: [1.05, .3, 1.05] }); ball(b, .05, mat('#f2c14e'), [0, .035, .46], { s: [1, .3, 1], cast: false });
+    [-2, -1, 0, 1, 2].forEach(i => cap(c.head, .03, .24, fur('#f6e3a0'), [i * .09, .78 - Math.abs(i) * .03, -.38], { r: [-1.0, 0, -i * .22] }));
+    put(c.body, new T.TorusGeometry(.25, .075, 10, 28), fur('#c94f4a'), [0, 1.01, .01], { r: [Math.PI / 2, 0, 0] }); box(c.body, .15, .34, .06, fur('#c94f4a'), [.14, .82, .37], { rad: .03, r: [-.18, 0, .1] }); box(c.body, .155, .05, .065, fur('#fff3dc'), [.155, .7, .395], { rad: .02, r: [-.18, 0, .1] });
+    c.tail = group(c.body, [0, .42, -.38]); [-1, 0, 1].forEach(i => box(c.tail, .13, .05, .3, c.F, [i * .1, 0, -.1], { rad: .025, r: [.3, i * .3, 0] }));
+  },
+  // 小鼻：白鼻心，黑臉中間一條白，綠背心、放大鏡掛脖子
+  bi(c) {
+    const W = fur('#fff8ec');
+    ears(c, .14, .4, .76, '#c9a08c'); 
+    cap(c.head, .055, .3, W, [0, .68, .385], { r: [-.72, 0, 0], cast: false }); cap(c.head, .05, .1, W, [0, .46, .48], { r: [-.12, 0, 0], cast: false });
+    ball(c.head, .16, fur('#4a3e3b'), [0, .27, .45], { s: [1.15, .78, .8] }); ball(c.head, .062, mat('#f0a090', { roughness: .3 }), [0, .34, .57], { s: [1.25, .85, .7], cast: false });
+    [-1, 1].forEach(s => { ball(c.head, .06, W, [s * .24, .285, .4], { s: [1.3, .8, .5], cast: false }); ball(c.head, .07, W, [s * .44, .56, .2], { s: [.7, 1.2, .7], cast: false }); });
+    lathe(c.body, .32, 1.0, .035, fur('#5f8f6a'), .55); [.5, .66].forEach(y => ball(c.body, .03, mat('#f2c14e'), [.27, y, (radiusAt(y) + .02) * .85], { cast: false }));
+    put(c.body, new T.TorusGeometry(.12, .022, 8, 24), mat('#e9a83c'), [0, .68, .46], { cast: false }); put(c.body, new T.CircleGeometry(.11, 20), mat('#cfeaf2', { roughness: .2 }), [0, .68, .465], { cast: false });
+    [-1, 1].forEach(s => cap(c.body, .012, .28, mat('#8a5230'), [s * .12, .9, .37], { r: [-.45, 0, s * .4], cast: false }));
+    const t = c.tail = group(c.body, [0, .36, -.38]); for (let i = 0; i < 7; i++) ball(t, .105 - i * .004, i > 3 ? fur('#3b3230') : c.F, [0, i * .1, -.06 - Math.sin(i * .5) * .18]);
+  },
   // 老闆：台灣獼猴，粉臉、西裝、紅領帶
   boss(c) {
     [-1, 1].forEach(s => { ball(c.head, .15, c.F, [s * .54, .42, -.04], { s: [.6, 1, .5] }); ball(c.head, .1, fur('#eeb298'), [s * .56, .42, .02], { s: [.5, 1, .4], cast: false }); });
@@ -319,22 +375,24 @@ function floorTex() {
     g.fillStyle = '#d9a26a'; g.fillRect(0, 0, w, w); const n = 4, s = w / n;
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const v = ((i * 7 + j * 13) % 5) * 1.3; g.fillStyle = `hsl(${30 + v * .4} 60% ${70 + v}%)`; g.beginPath(); g.roundRect(i * s + 2, j * s + 2, s - 4, s - 4, 9); g.fill(); }
   });
-  tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(4, 3); return tex;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(5, 4); return tex;
 }
 
 function buildRoom(scene) {
-  const S = new T.Group();
+  const S = new T.Group(), DEEP = ROOM.front - ROOM.back, MID = (ROOM.front + ROOM.back) / 2;
   const WOOD = '#b8703a', WOOD2 = '#95552b', TOP = '#eda054', SAGE = '#8fa878', SAGE2 = '#728c5d', CREAM = '#f8ecd2', TRIM = '#fff7e6';
-  put(S, new T.PlaneGeometry(16, 12), new T.MeshStandardMaterial({ map: floorTex(), roughness: .8 }), [0, 0, 0], { r: [-Math.PI / 2, 0, 0], cast: false });
-  box(S, 16.6, .5, 12.6, '#a4673a', [0, -.27, 0], { rad: .12, cast: false });
+  put(S, new T.PlaneGeometry(ROOM.x * 2, DEEP), new T.MeshStandardMaterial({ map: floorTex(), roughness: .8 }), [0, 0, MID], { r: [-Math.PI / 2, 0, 0], cast: false });
+  box(S, ROOM.x * 2 + .6, .5, DEEP + .6, '#a4673a', [0, -.27, MID], { rad: .12, cast: false });
   // 三面牆：奶油色牆面、灰綠飾板、白色腰線
   const wall = (len, x, z, ry) => { const g = group(S, [x, 0, z], ry); const nc = { cast: false };
     box(g, len, 3.9, .22, CREAM, [0, 1.95, -.11], { ...nc, rad: .03 }); box(g, len, 1.1, .1, SAGE, [0, .55, .04], { ...nc, rad: .02 });
     box(g, len, .11, .2, TRIM, [0, 1.13, .06], { ...nc, rad: .04 }); box(g, len, .16, .16, SAGE2, [0, .08, .07], { ...nc, rad: .03 }); box(g, len + .1, .16, .36, TRIM, [0, 3.95, -.08], { ...nc, rad: .05 });
     for (let i = 0, n = Math.floor(len / 1.3); i < n; i++) box(g, .98, .66, .04, SAGE2, [(i - (n - 1) / 2) * 1.3, .6, .085], { ...nc, rad: .02 }); };
-  wall(16, 0, -6, 0); wall(12, -8, 0, Math.PI / 2); wall(12, 8, 0, -Math.PI / 2);
+  wall(ROOM.x * 2, 0, ROOM.back, 0); wall(DEEP, -ROOM.x, MID, Math.PI / 2); wall(DEEP, ROOM.x, MID, -Math.PI / 2);
   // 地毯
   cyl(S, 2.75, 2.75, .05, '#f3e0b8', [0, .02, .5], { cast: false }); cyl(S, 2.45, 2.45, .055, '#8fb0a0', [0, .022, .5], { cast: false }); cyl(S, 2.2, 2.2, .06, '#a9c6b5', [0, .024, .5], { cast: false });
+
+  cyl(S, 3.1, 3.1, .05, '#f0cfae', [-2.1, .02, 8.45], { s: [1.32, 1, .66], cast: false }); cyl(S, 2.8, 2.8, .055, '#f7e3c8', [-2.1, .022, 8.45], { s: [1.32, 1, .66], cast: false });   // 休息區地毯
 
   const desk = (x, z, ry, w = 2.5) => { const g = group(S, [x, 0, z], ry); box(g, w, .13, 1.05, TOP, [0, .92, 0], { rad: .06 }); box(g, w - .12, .08, .96, WOOD2, [0, .83, 0], { rad: .02 });
     [-1, 1].forEach(s => { box(g, .16, .82, .9, WOOD, [s * (w / 2 - .16), .41, 0]); }); box(g, w - .5, .52, .07, WOOD, [0, .52, .34]); [-1, 0, 1].forEach(i => box(g, (w - .8) / 3, .36, .04, WOOD2, [i * (w - .56) / 3, .52, .385], { rad: .02 })); return g; };
@@ -344,40 +402,47 @@ function buildRoom(scene) {
     for (let i = 0; i < n; i++) { const a = i / n * TAU * 1.6, tilt = .25 + (i % 3) * .3; const l = group(g, [0, .45, 0]); l.rotation.set(0, a, 0); ball(l, .15, i % 2 ? '#6d9a4c' : '#83b15c', [Math.sin(tilt) * .5, Math.cos(tilt) * .62, 0], { s: [.75, 2.2, .3], r: [0, 0, -tilt] }); } };
 
   // 阿虎的工作桌
-  let g = desk(-5.4, 1.75, .16);
+  let g = desk(-7.4, 1.75, .16);
   box(g, .95, .04, .6, '#d5dbe2', [0, 1.0, -.1], { rad: .02 }); box(g, .95, .5, .04, '#d5dbe2', [0, 1.23, .24], { rad: .02, r: [.28, 0, 0] }); ball(g, .055, '#7ea35c', [0, 1.24, .27], { s: [1, 1, .3] });
   mug(g, .85, .985, .15, '#fff3dc'); box(g, .36, .05, .46, '#f6c65b', [-.88, 1.01, .05], { r: [0, .2, 0], rad: .015 }); box(g, .34, .05, .44, '#d8664c', [-.87, 1.06, .05], { r: [0, -.1, 0], rad: .015 });
   // 椅子
-  g = group(S, [-5.5, 0, .35], .16); box(g, .95, .9, .16, '#d8664c', [0, 1.05, -.42], { rad: .08 }); cyl(g, .06, .06, .5, '#7b8590', [0, .3, -.25]); cyl(g, .4, .42, .07, '#59636e', [0, .05, -.2]);
+  g = group(S, [-7.5, 0, .35], .16); box(g, .95, .9, .16, '#d8664c', [0, 1.05, -.42], { rad: .08 }); cyl(g, .06, .06, .5, '#7b8590', [0, .3, -.25]); cyl(g, .4, .42, .07, '#59636e', [0, .05, -.2]);
 
   // 鹿鹿的書牆和閱讀桌
-  [-6.75, -4.75].forEach((x, k) => { const s = group(S, [x, 0, -5.55]); box(s, 1.95, 3.1, .1, WOOD2, [0, 1.55, -.28]); [-1, 1].forEach(i => box(s, .12, 3.15, .62, WOOD, [i * .95, 1.57, 0]));
+  [-8.75, -6.75].forEach((x, k) => { const s = group(S, [x, 0, -5.55]); box(s, 1.95, 3.1, .1, WOOD2, [0, 1.55, -.28]); [-1, 1].forEach(i => box(s, .12, 3.15, .62, WOOD, [i * .95, 1.57, 0]));
     [0, 1, 2, 3, 4].forEach(i => box(s, 1.95, .1, .62, i === 4 ? TOP : WOOD, [0, .1 + i * .76, 0])); [0, 1, 2, 3].forEach(i => { books(s, -.84, .15 + i * .76, .02, i % 2 ? 9 : 12, i * 3 + k); if (i % 2) ball(s, .16, ['#f2b632', '#e8605a'][k], [.62, .31 + i * .76, .05]); }); });
-  g = desk(-5.4, -2.35, .12, 2.3); [['#d8664c', 0], ['#5b8fd6', .1], ['#f2b632', -.08], ['#4fa79a', .05]].forEach(([c, r], i) => box(g, .55, .1, .42, c, [-.75, 1.04 + i * .1, 0], { r: [0, r * 2, 0], rad: .02 }));
+  g = desk(-7.4, -2.35, .12, 2.3); [['#d8664c', 0], ['#5b8fd6', .1], ['#f2b632', -.08], ['#4fa79a', .05]].forEach(([c, r], i) => box(g, .55, .1, .42, c, [-.75, 1.04 + i * .1, 0], { r: [0, r * 2, 0], rad: .02 }));
   cyl(g, .16, .2, .05, '#7ea35c', [.8, 1.0, .05]); cyl(g, .02, .02, .5, '#e9a83c', [.8, 1.25, .05]); cyl(g, .1, .24, .22, mat('#ffe7ae', { emissive: '#ffcf70', emissiveIntensity: .55 }), [.8, 1.55, .05]);
 
   // 鱗鱗的機房
-  [4.35, 5.65, 6.95].forEach(x => { box(S, 1.18, 2.9, .95, '#51606e', [x, 1.45, -5.4], { rad: .1 }); box(S, 1.0, 2.6, .06, '#2f3a45', [x, 1.45, -4.92], { rad: .05 }); for (let i = 0; i < 6; i++) box(S, .88, .32, .06, '#43515d', [x, .42 + i * .41, -4.89], { rad: .03 }); });
-  g = desk(5.4, -2.35, -.12, 2.3); box(g, 1.0, .14, .6, '#51606e', [-.2, 1.04, 0], { rad: .05 }); for (let i = 0; i < 4; i++) cyl(g, .06, .06, .05, ['#e8605a', '#f2b632', '#7ea35c', '#5b8fd6'][i], [-.5 + i * .2, 1.13, .1]);
+  [6.35, 7.65, 8.95].forEach(x => { box(S, 1.18, 2.9, .95, '#51606e', [x, 1.45, -5.4], { rad: .1 }); box(S, 1.0, 2.6, .06, '#2f3a45', [x, 1.45, -4.92], { rad: .05 }); for (let i = 0; i < 6; i++) box(S, .88, .32, .06, '#43515d', [x, .42 + i * .41, -4.89], { rad: .03 }); });
+  g = desk(7.4, -2.35, -.12, 2.3); box(g, 1.0, .14, .6, '#51606e', [-.2, 1.04, 0], { rad: .05 }); for (let i = 0; i < 4; i++) cyl(g, .06, .06, .05, ['#e8605a', '#f2b632', '#7ea35c', '#5b8fd6'][i], [-.5 + i * .2, 1.13, .1]);
   // 藍藍的外勤櫃台
-  g = desk(5.4, 1.75, -.16, 2.7); cyl(g, .3, .34, .06, WOOD2, [-.65, 1.01, .05]); cyl(g, .4, .44, .09, '#51606e', [.75, 1.02, .05]); box(g, .5, .22, .36, '#e3b27a', [.08, 1.09, .15], { r: [0, .3, 0], rad: .02 }); box(g, .08, .225, .365, '#d8664c', [.08, 1.09, .15], { r: [0, .3, 0], rad: .01 });
+  g = desk(7.4, 1.75, -.16, 2.7); cyl(g, .3, .34, .06, WOOD2, [-.65, 1.01, .05]); cyl(g, .4, .44, .09, '#51606e', [.75, 1.02, .05]); box(g, .5, .22, .36, '#e3b27a', [.08, 1.09, .15], { r: [0, .3, 0], rad: .02 }); box(g, .08, .225, .365, '#d8664c', [.08, 1.09, .15], { r: [0, .3, 0], rad: .01 });
+
+  // 前排四張桌子：雲雲的畫具、青青的抓蟲罐、琵琵的打字機、小鼻的審查文件
+  const lap = (g, x, col) => { box(g, .85, .04, .54, '#d5dbe2', [x, 1.0, -.1], { rad: .02 }); box(g, .85, .46, .04, '#d5dbe2', [x, 1.21, .2], { rad: .02, r: [.28, 0, 0] }); ball(g, .05, col, [x, 1.22, .23], { s: [1, 1, .3] }); };
+  g = desk(...FRONT.yun, 0, 2.3); box(g, 1.0, .05, .66, '#33404c', [-.1, 1.01, 0], { rad: .03, r: [.08, 0, 0] }); box(g, .84, .03, .5, '#f6e9ff', [-.1, 1.045, 0], { rad: .01, r: [.08, 0, 0] }); cyl(g, .12, .1, .22, '#a583cf', [.78, 1.09, .05]); ['#e8605a', '#5b8fd6', '#f2b632', '#7ea35c'].forEach((c, i) => cap(g, .02, .24, c, [.72 + i * .04, 1.26, .02 + (i % 2) * .06], { r: [0, 0, (1.5 - i) * .13] })); [['#e8605a', 0], ['#f2b632', .13], ['#7ea35c', .26]].forEach(([c, z]) => ball(g, .055, c, [-.88, 1.0, z - .15], { s: [1, .4, 1] }));
+  g = desk(...FRONT.wa, 0, 2.3); lap(g, -.25, '#7ea35c'); cyl(g, .17, .17, .34, new T.MeshStandardMaterial({ color: '#d8f0fa', transparent: true, opacity: .4, roughness: .1 }), [.72, 1.16, .05], { cast: false }); cyl(g, .18, .18, .05, '#d8664c', [.72, 1.35, .05]); [[.66, 1.05, .08], [.78, 1.12, .02], [.7, 1.2, .1]].forEach(([x, y, z], i) => ball(g, .045, ['#4a3b36', '#d9402f', '#5f8843'][i], [x, y, z], { s: [1.3, .8, 1] }));
+  g = desk(...FRONT.pi, 0, 2.3); box(g, .8, .2, .56, '#4fa79a', [.1, 1.08, 0], { rad: .07 }); box(g, .86, .13, .2, '#3d8c80', [.1, 1.22, .12], { rad: .05 }); box(g, .5, .5, .015, '#fffdf6', [.1, 1.42, .14], { rad: .005, r: [.12, 0, 0] }); [0, 1, 2].forEach(i => box(g, .42, .035, .54, ['#fffdf6', '#f3e0b8', '#fffdf6'][i], [-.8, 1.0 + i * .036, 0], { rad: .008, r: [0, i * .09 - .05, 0] })); mug(g, .85, .985, .1, '#c94f4a');
+  g = desk(...FRONT.bi, 0, 2.3); lap(g, .25, '#5f8f6a'); [['#5f8f6a', 0], ['#e9a83c', .08], ['#5b8fd6', -.06], ['#d8664c', .03]].forEach(([c, r], i) => box(g, .5, .055, .6, c, [-.72, 1.02 + i * .056, 0], { rad: .015, r: [0, r, 0] })); cyl(g, .05, .07, .1, '#8a5230', [-.72, 1.29, .02]); ball(g, .055, '#8a5230', [-.72, 1.37, .02]);
 
   // 白板框、時鐘框
-  box(S, 4.3, 2.3, .12, WOOD, [0, 2.45, -5.92], { rad: .08 }); box(S, 4.1, .1, .26, TOP, [0, 1.27, -5.82]); ['#e8605a', '#5b8fd6', '#7ea35c'].forEach((c, i) => cap(S, .03, .16, c, [-.4 + i * .28, 1.35, -5.78], { r: [0, 0, Math.PI / 2] }));
-  cyl(S, .46, .46, .1, WOOD, [-2.9, 3.05, -5.92], { r: [Math.PI / 2, 0, 0] });
+  box(S, 5.0, 2.62, .12, WOOD, [0, 2.45, -5.92], { rad: .08 }); box(S, 4.7, .1, .26, TOP, [0, 1.13, -5.82]); ['#e8605a', '#5b8fd6', '#7ea35c'].forEach((c, i) => cap(S, .03, .16, c, [-.4 + i * .28, 1.21, -5.78], { r: [0, 0, Math.PI / 2] }));
+  cyl(S, .46, .46, .1, WOOD, [-4.4, 3.05, -5.92], { r: [Math.PI / 2, 0, 0] });
   // 懶骨頭
-  ball(S, .95, fur('#7fa8d8'), [-2.7, .3, 3.35], { s: [1.1, .5, 1] }); ball(S, .7, fur('#7fa8d8'), [-2.7, .72, 2.9], { s: [1.15, .85, .6] });
+  ball(S, .95, fur('#7fa8d8'), [BAG[0], .3, BAG[1]], { s: [1.1, .5, 1] }); ball(S, .7, fur('#7fa8d8'), [BAG[0], .72, BAG[1] - .45], { s: [1.15, .85, .6] });
   // 咖啡角（靠右牆）
-  g = group(S, [7.35, 0, -.35], -Math.PI / 2); box(g, 1.9, .95, .85, WOOD, [0, .48, 0]); box(g, 2, .12, .95, TOP, [0, 1.0, 0]); [-1, 1].forEach(s => box(g, .82, .66, .04, SAGE, [s * .45, .5, .44], { rad: .03 }));
+  g = group(S, [9.35, 0, -.35], -Math.PI / 2); box(g, 1.9, .95, .85, WOOD, [0, .48, 0]); box(g, 2, .12, .95, TOP, [0, 1.0, 0]); [-1, 1].forEach(s => box(g, .82, .66, .04, SAGE, [s * .45, .5, .44], { rad: .03 }));
   box(g, .62, .72, .5, '#e8605a', [-.4, 1.42, 0], { rad: .1 }); box(g, .46, .2, .1, '#3b3431', [-.4, 1.55, .25]); box(g, .5, .05, .3, '#3b3431', [-.4, 1.1, .3]); mug(g, -.4, 1.12, .32, '#fff3dc'); mug(g, .25, 1.06, .1, '#7fa8d8'); mug(g, .55, 1.06, .1, '#f2c14e');
   // 小幫手充電站
-  g = group(S, [6.6, 0, 4.7], -.9); box(g, 2.5, .16, .9, '#51606e', [0, .08, 0]); box(g, 2.5, 1.0, .16, SAGE, [0, .55, -.42]); [-1, 0, 1].forEach(i => { cyl(g, .3, .32, .06, '#f3e0b8', [i * .78, .19, 0]); box(g, .5, .08, .05, mat('#ffe08a', { emissive: '#ffc84a', emissiveIntensity: .7 }), [i * .78, .84, -.32]); });
+  g = group(S, [8.4, 0, 9.0], -.9); box(g, 2.5, .16, .9, '#51606e', [0, .08, 0]); box(g, 2.5, 1.0, .16, SAGE, [0, .55, -.42]); [-1, 0, 1].forEach(i => { cyl(g, .3, .32, .06, '#f3e0b8', [i * .78, .19, 0]); box(g, .5, .08, .05, mat('#ffe08a', { emissive: '#ffc84a', emissiveIntensity: .7 }), [i * .78, .84, -.32]); });
   // 小樹、層架、窗框
-  plant(-7.25, 4.6, 1.5); plant(-7.3, -.9, 1.05); plant(3.25, -5.45, 1.05); plant(-3.35, 5.4, .8);
-  [[-7.86, 2.6, Math.PI / 2], [7.86, 2.9, -Math.PI / 2]].forEach(([x, z, r]) => { const w = group(S, [x, 2.45, z], r); const nc = { cast: false }; box(w, 2.9, .16, .22, TRIM, [0, .92, .05], nc); box(w, 3.1, .16, .4, TRIM, [0, -.92, .12], nc); [-1, 0, 1].forEach(i => box(w, .13, 1.8, .18, TRIM, [i * 1.38, 0, .05], nc)); });
-  [[7.7, -3.0]].forEach(([x, z]) => { box(S, .5, .09, 1.9, TOP, [x, 2.2, z]); plant(x, z - .55, .55, 2.24); });
+  plant(-9.2, 9.6, 1.5); plant(-9.3, -.9, 1.05); plant(5.05, -5.45, 1.05); plant(-9.35, 3.9, .95); plant(9.35, 3.9, .95);
+  [[-9.86, 2.0, Math.PI / 2], [9.86, 2.6, -Math.PI / 2], [-9.86, 6.9, Math.PI / 2], [9.86, 6.9, -Math.PI / 2]].forEach(([x, z, r]) => { const w = group(S, [x, 2.45, z], r); const nc = { cast: false }; box(w, 2.9, .16, .22, TRIM, [0, .92, .05], nc); box(w, 3.1, .16, .4, TRIM, [0, -.92, .12], nc); [-1, 0, 1].forEach(i => box(w, .13, 1.8, .18, TRIM, [i * 1.38, 0, .05], nc)); });
+  [[9.7, -3.0]].forEach(([x, z]) => { box(S, .5, .09, 1.9, TOP, [x, 2.2, z]); plant(x, z - .55, .55, 2.24); });
   // 飲水機底座
-  box(S, .72, 1.15, .66, TRIM, [-2.95, .58, -5.4], { rad: .1 }); box(S, .44, .34, .1, '#51606e', [-2.95, .72, -5.06]); [['#e8605a', -.1], ['#5b8fd6', .1]].forEach(([c, x]) => box(S, .07, .1, .1, c, [-2.95 + x, .84, -5.0], { rad: .02 }));
+  box(S, .72, 1.15, .66, TRIM, [-4.45, .58, -5.4], { rad: .1 }); box(S, .44, .34, .1, '#51606e', [-4.45, .72, -5.06]); [['#e8605a', -.1], ['#5b8fd6', .1]].forEach(([c, x]) => box(S, .07, .1, .1, c, [-4.45 + x, .84, -5.0], { rad: .02 }));
   mergeStatic(S, scene);
 }
 
@@ -404,9 +469,9 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
   const scene = new T.Scene(); scene.background = new T.Color('#e9c79a');
   const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(new T.RoomEnvironment(), .04).texture; scene.environmentIntensity = .3;
   const hemi = new T.HemisphereLight('#fff4dd', '#c98f5c', .75); scene.add(hemi);
-  const sun = new T.DirectionalLight('#ffe3b5', 2.5); sun.position.set(7, 14, 10); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 2, far: 36 }); sun.shadow.normalBias = .035; sun.shadow.bias = -.0004; sun.shadow.radius = 5; scene.add(sun);
-  const lamps = [[-4.6, 2.2, -2], [3.2, 3.5, -.8], [0, 3.6, 2.5]].map(p => { const l = new T.PointLight('#ffb866', 0, 9, 1.6); l.position.set(...p); scene.add(l); return l; });
+  const sun = new T.DirectionalLight('#ffe3b5', 2.5); sun.position.set(8, 17, 14); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 13, bottom: -13, near: 2, far: 44 }); sun.target.position.set(0, 0, 2); scene.add(sun.target); sun.shadow.normalBias = .035; sun.shadow.bias = -.0004; sun.shadow.radius = 5; scene.add(sun);
+  const lamps = [[-6.6, 2.4, -2], [5, 3.5, -.8], [0, 3.8, 6]].map(p => { const l = new T.PointLight('#ffb866', 0, 12, 1.5); l.position.set(...p); scene.add(l); return l; });
 
   buildRoom(scene);
   const accent = new T.MeshStandardMaterial({ color: '#7ea35c', emissive: '#7ea35c', emissiveIntensity: 1.1, roughness: .4 });
@@ -418,9 +483,13 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     lu:  critter({ fur: '#bd7a45', light: '#fff2df', dark: '#8d5632', sleeve: '#4fa79a', build: BUILD.lu }),
     lin: critter({ fur: '#e6c39a', light: '#f5dfc0', dark: '#c99a68', eyeZ: .455, build: BUILD.lin }),
     boss: critter({ fur: '#9a7f62', light: '#f0b8a0', dark: '#6f5842', sleeve: '#34456b', scale: 1.46, build: BUILD.boss }),
+    yun: critter({ fur: '#d8b07a', light: '#fff3df', dark: '#b98d58', sleeve: '#fff3dc', eyeRing: '#fff3df', build: BUILD.yun }),
+    wa:  critter({ fur: '#8bbf4d', light: '#f4eeb0', dark: '#77a83f', sleeve: '#fffdf6', eyeY: .82, eyeX: .27, eyeZ: .27, iris: '#f6c945', scale: 1.3, build: BUILD.wa }),
+    pi:  critter({ fur: '#fbf8f0', light: '#fff', bird: true, leg: '#3b3431', iris: '#d9402f', eyeZ: .485, lineColor: '#f6e3a0', build: BUILD.pi }),
+    bi:  critter({ fur: '#9a7c5c', light: '#fff8ec', dark: '#4a3e3b', head: '#4a3e3b', eyeRing: '#6b5a52', lineColor: '#fff3dc', build: BUILD.bi }),
     lan: critter({ fur: '#3f86dc', light: '#fff', head: '#20242f', bird: true, iris: '#f6c945', lineColor: '#f6c945', build: BUILD.lan }),
   };
-  const home = { hu: [-5.5, .62, .16], lu: [-5.4, -3.5, .12], lin: [5.4, -3.5, -.12], lan: [5.5, .55, -.16] };
+  const home = { hu: [-7.5, .62, .16], lu: [-7.4, -3.5, .12], lin: [7.4, -3.5, -.12], lan: [7.5, .55, -.16] }; for (const k in FRONT) home[k] = [FRONT[k][0], FRONT[k][1] - 1.15, -FRONT[k][0] * .015];
   for (const k in cast) { const c = cast[k]; c.key = k; scene.add(c.root); if (home[k]) { c.root.position.set(home[k][0], 0, home[k][1]); c.root.rotation.y = home[k][2]; }
     c.hit = put(c.root, new T.SphereGeometry(.75, 8, 6), new T.MeshBasicMaterial({ visible: false }), [0, 1, 0], { s: [1, 1.5, 1], cast: false }); c.hit.userData.key = k;
     c.label = document.createElement('div'); c.label.className = 'tag'; c.label.innerHTML = '<b></b><span></span>'; c.label.firstChild.textContent = STAFF[k].name; c.label.lastChild.textContent = STAFF[k].job; labels.append(c.label); }
@@ -454,20 +523,20 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
       if (ok) { g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(58, y - 8); g.lineTo(68, y + 3); g.lineTo(88, y - 26); g.stroke(); }
       g.fillStyle = ok ? '#a39480' : '#4b3426'; g.font = (on ? '800' : '600') + ' 38px ' + FONT; g.fillText(clip(g, (start + i + 1) + '. ' + p.content, w - 170), 116, y + 6); });
   });
-  put(scene, new T.PlaneGeometry(4.05, 2.1), new T.MeshStandardMaterial({ map: board.tex, roughness: .5 }), [0, 2.45, -5.845], { cast: false });
+  put(scene, new T.PlaneGeometry(4.7, 2.44), new T.MeshStandardMaterial({ map: board.tex, roughness: .5 }), [0, 2.45, -5.845], { cast: false });
   document.fonts?.ready.then(() => board.redraw(list));
   // 牆上的鐘
   const clock = canvasTex(256, 256, (g, w) => { const d = new Date(); g.fillStyle = '#fffdf6'; g.beginPath(); g.arc(128, 128, 126, 0, TAU); g.fill(); g.strokeStyle = '#5a3d2b'; g.lineCap = 'round';
     for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; g.lineWidth = i % 3 ? 5 : 10; g.beginPath(); g.moveTo(128 + Math.sin(a) * 100, 128 - Math.cos(a) * 100); g.lineTo(128 + Math.sin(a) * 112, 128 - Math.cos(a) * 112); g.stroke(); }
     const hand = (a, l, lw) => { g.lineWidth = lw; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.sin(a) * l, 128 - Math.cos(a) * l); g.stroke(); };
     hand((d.getHours() % 12 + d.getMinutes() / 60) / 12 * TAU, 54, 14); hand(d.getMinutes() / 60 * TAU, 86, 9); });
-  put(scene, new T.CircleGeometry(.39, 40), new T.MeshStandardMaterial({ map: clock.tex }), [-2.9, 3.05, -5.86], { cast: false });
+  put(scene, new T.CircleGeometry(.39, 40), new T.MeshStandardMaterial({ map: clock.tex }), [-4.4, 3.05, -5.86], { cast: false });
   // 牆上的月曆：點了打開行事曆
   let calData = {}; const calendar = canvasTex(400, 480, (g, w, h) => { const d = new Date(), y = d.getFullYear(), m = d.getMonth(); g.fillStyle = '#fffdf6'; g.beginPath(); g.roundRect(0, 0, w, h, 20); g.fill(); g.fillStyle = '#d8664c'; g.beginPath(); g.roundRect(0, 0, w, 96, 20); g.fill(); g.fillRect(0, 60, w, 36);
     g.fillStyle = '#fff'; g.font = '900 54px ' + FONT; g.textAlign = 'center'; g.fillText((m + 1) + ' 月', w / 2, 68); const first = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate(); g.font = '800 32px ' + FONT;
     for (let i = 1; i <= n; i++) { const c = (first + i - 1) % 7, r = Math.floor((first + i - 1) / 7), x = 34 + c * 55, yy = 144 + r * 60, k = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(i).padStart(2, '0'), o = calData[k] || {}; if (i === d.getDate()) { g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(x, yy - 11, 27, 0, TAU); g.fill(); } g.fillStyle = (o.off ?? (c === 0 || c === 6)) ? '#c93f2c' : '#5a3d2b'; g.fillText(i, x, yy); if (o.ev) { g.fillStyle = '#2f7fd6'; g.beginPath(); g.arc(x, yy + 16, 5, 0, TAU); g.fill(); } } });
-  box(scene, 1.3, 1.56, .06, '#95552b', [2.98, 2.62, -5.93], { rad: .04 }); const calMesh = put(scene, new T.PlaneGeometry(1.2, 1.44), new T.MeshStandardMaterial({ map: calendar.tex, roughness: .6 }), [2.98, 2.62, -5.885], { cast: false }); calMesh.userData.key = 'calendar';
-  const cooler = put(scene, new T.BoxGeometry(.9, 2.2, .9), new T.MeshBasicMaterial({ visible: false }), [-2.95, 1.1, -5.4], { cast: false }); cooler.userData.key = 'water';
+  box(scene, 1.3, 1.56, .06, '#95552b', [4.5, 2.62, -5.93], { rad: .04 }); const calMesh = put(scene, new T.PlaneGeometry(1.2, 1.44), new T.MeshStandardMaterial({ map: calendar.tex, roughness: .6 }), [4.5, 2.62, -5.885], { cast: false }); calMesh.userData.key = 'calendar';
+  const cooler = put(scene, new T.BoxGeometry(.9, 2.2, .9), new T.MeshBasicMaterial({ visible: false }), [-4.45, 1.1, -5.4], { cast: false }); cooler.userData.key = 'water';
   // 窗外：白天、傍晚、晚上、下雨
   let wx = '';
   const mix = (a, b, k) => '#' + new T.Color(a).lerp(new T.Color(b), k).getHexString();
@@ -482,51 +551,54 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     [[60, 70], [150, 105], [230, 60], [330, 120], [430, 80]].forEach(([x, bh], i) => { g.fillStyle = night ? '#3a4568' : ['#f3dcc0', '#e9b48c', '#d9e0cf'][i % 3]; g.fillRect(x, h - bh, 56, bh); g.fillStyle = night ? '#ffd97a' : '#8fb0c4'; for (let a = 0; a < 2; a++) for (let b = 0; b < bh / 28 - 1; b++) g.fillRect(x + 10 + a * 22, h - bh + 10 + b * 26, 13, 13); });
     if (wet) { g.strokeStyle = '#ffffff99'; g.lineWidth = 2.5; const o = performance.now() / 6; for (let i = 0; i < 60; i++) { const x = (i * 83) % w, y = (i * 131 + o) % (h + 40) - 20; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 5, y + 20); g.stroke(); } }
   });
-  [[-7.88, 2.6, Math.PI / 2], [7.88, 2.9, -Math.PI / 2]].forEach(([x, z, r]) => put(scene, new T.PlaneGeometry(2.75, 1.75), new T.MeshBasicMaterial({ map: sky.tex, toneMapped: false }), [x, 2.45, z], { r: [0, r, 0], cast: false, receive: false }));
+  [[-9.88, 2.0, Math.PI / 2], [9.88, 2.6, -Math.PI / 2], [-9.88, 6.9, Math.PI / 2], [9.88, 6.9, -Math.PI / 2]].forEach(([x, z, r]) => put(scene, new T.PlaneGeometry(2.75, 1.75), new T.MeshBasicMaterial({ map: sky.tex, toneMapped: false }), [x, 2.45, z], { r: [0, r, 0], cast: false, receive: false }));
   // 飲水機：水位就是 5 小時額度剩餘
   const glassMat = new T.MeshPhysicalMaterial({ color: '#d8f0fa', transparent: true, opacity: .32, roughness: .08, depthWrite: false });
   const waterMat = new T.MeshStandardMaterial({ color: '#4aa9e6', emissive: '#2f8fd0', emissiveIntensity: .25, roughness: .2 });
-  put(scene, new T.CapsuleGeometry(.28, .46, 8, 24), glassMat, [-2.95, 1.66, -5.4], { cast: false }); cyl(scene, .2, .2, .08, '#eaf6fb', [-2.95, 1.18, -5.4]);
-  const water = group(scene, [-2.95, 1.24, -5.4]); cyl(water, .245, .245, 1, waterMat, [0, .5, 0], { cast: false }); let quota = null, level = 0; water.visible = false;
+  put(scene, new T.CapsuleGeometry(.28, .46, 8, 24), glassMat, [-4.45, 1.66, -5.4], { cast: false }); cyl(scene, .2, .2, .08, '#eaf6fb', [-4.45, 1.18, -5.4]);
+  const water = group(scene, [-4.45, 1.24, -5.4]); cyl(water, .245, .245, 1, waterMat, [0, .5, 0], { cast: false }); let quota = null, level = 0; water.visible = false;
   const quotaTag = document.createElement('div'); quotaTag.className = 'tag quota'; quotaTag.hidden = true; labels.append(quotaTag);
   // 全息螢幕：阿虎的程式碼、鱗鱗的終端機
   const holo = (x, y, z, ry, draw) => { const c = canvasTex(384, 256, draw); const m = put(scene, new T.PlaneGeometry(1.65, 1.1), new T.MeshBasicMaterial({ map: c.tex, transparent: true, opacity: 0, side: T.DoubleSide, toneMapped: false }), [x, y, z], { r: [-.12, ry, 0], cast: false, receive: false }); return { ...c, m, last: 0 }; };
   const panel = (g, w, h, c) => { g.fillStyle = '#20303cf0'; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 24); g.fill(); g.strokeStyle = c; g.lineWidth = 5; g.stroke(); };
-  const code = holo(-7.0, 2.35, 1.0, .5, (g, w, h, t = 0) => { panel(g, w, h, '#8fd6a0'); const cs = ['#8fd6a0', '#7fb8f0', '#f6a8c0', '#f6c65b', '#cfd8de']; for (let i = 0; i < 7; i++) { const n = Math.floor(t * 1.6) + i, ind = (n * 5 % 3) * 26; let x = 34 + ind; const full = i < 6 ? 1 : t * 1.6 % 1; [70, 110, 50].forEach((l, j) => { const len = (l + (n * 37 + j * 19) % 40) * full; g.fillStyle = cs[(n + j) % 5]; g.beginPath(); g.roundRect(x, 30 + i * 30, len, 13, 6); g.fill(); x += len + 12; }); } });
-  const term = holo(7.0, 2.75, -3.6, -.4, (g, w, h, t = 0) => { panel(g, w, h, '#f6c65b'); g.font = '600 23px Consolas,monospace'; const ls = ['$ run task', '  loading…', '  ok', '$ check', '  running…', '  ok']; for (let i = 0; i < 6; i++) { const s = ls[(Math.floor(t * 2) + i) % 6]; g.fillStyle = s[0] === '$' ? '#f6c65b' : '#dfe8ec'; g.fillText(s, 32, 52 + i * 34); } if (t * 2 % 1 < .5) { g.fillStyle = '#f6c65b'; g.fillRect(210, 205, 13, 22); } });
+  const code = holo(-9.0, 2.35, 1.0, .5, (g, w, h, t = 0) => { panel(g, w, h, '#8fd6a0'); const cs = ['#8fd6a0', '#7fb8f0', '#f6a8c0', '#f6c65b', '#cfd8de']; for (let i = 0; i < 7; i++) { const n = Math.floor(t * 1.6) + i, ind = (n * 5 % 3) * 26; let x = 34 + ind; const full = i < 6 ? 1 : t * 1.6 % 1; [70, 110, 50].forEach((l, j) => { const len = (l + (n * 37 + j * 19) % 40) * full; g.fillStyle = cs[(n + j) % 5]; g.beginPath(); g.roundRect(x, 30 + i * 30, len, 13, 6); g.fill(); x += len + 12; }); } });
+  const term = holo(9.0, 2.75, -3.6, -.4, (g, w, h, t = 0) => { panel(g, w, h, '#f6c65b'); g.font = '600 23px Consolas,monospace'; const ls = ['$ run task', '  loading…', '  ok', '$ check', '  running…', '  ok']; for (let i = 0; i < 6; i++) { const s = ls[(Math.floor(t * 2) + i) % 6]; g.fillStyle = s[0] === '$' ? '#f6c65b' : '#dfe8ec'; g.fillText(s, 32, 52 + i * 34); } if (t * 2 % 1 < .5) { g.fillStyle = '#f6c65b'; g.fillRect(210, 205, 13, 22); } });
   // 機櫃燈
-  const leds = new T.InstancedMesh(new T.SphereGeometry(.034, 8, 6), new T.MeshBasicMaterial({ toneMapped: false }), 3 * 6 * 5); { const q = new T.Object3D(); let i = 0; [4.35, 5.65, 6.95].forEach(x => { for (let r = 0; r < 6; r++) for (let k = 0; k < 5; k++) { q.position.set(x - .32 + k * .11, .42 + r * .41, -4.85); q.updateMatrix(); leds.setMatrixAt(i, q.matrix); leds.setColorAt(i++, new T.Color('#5a6a76')); } }); scene.add(leds); }
+  const leds = new T.InstancedMesh(new T.SphereGeometry(.034, 8, 6), new T.MeshBasicMaterial({ toneMapped: false }), 3 * 6 * 5); { const q = new T.Object3D(); let i = 0; [6.35, 7.65, 8.95].forEach(x => { for (let r = 0; r < 6; r++) for (let k = 0; k < 5; k++) { q.position.set(x - .32 + k * .11, .42 + r * .41, -4.85); q.updateMatrix(); leds.setMatrixAt(i, q.matrix); leds.setColorAt(i++, new T.Color('#5a6a76')); } }); scene.add(leds); }
   // 搖桿
-  const crank = group(scene, [6.0, 1.22, -2.2], -.12); cyl(crank, .2, .2, .1, '#e9a83c', [0, 0, 0], { r: [Math.PI / 2, 0, 0] }); box(crank, .07, .36, .06, '#fff3dc', [0, .16, .07]); ball(crank, .075, '#e8605a', [0, .34, .1]);
+  const crank = group(scene, [8.0, 1.22, -2.2], -.12); cyl(crank, .2, .2, .1, '#e9a83c', [0, 0, 0], { r: [Math.PI / 2, 0, 0] }); box(crank, .07, .36, .06, '#fff3dc', [0, .16, .07]); ball(crank, .075, '#e8605a', [0, .34, .1]);
   // 地球儀
-  const globe = group(scene, [4.76, 1.5, 1.68]); globe.rotation.z = .35;
+  const globe = group(scene, [6.76, 1.5, 1.68]); globe.rotation.z = .35;
   const earth = canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#5fb2e6'; g.fillRect(0, 0, w, h); g.fillStyle = '#8bbf62'; [[90, 90, 48, 36], [130, 170, 26, 44], [270, 80, 40, 30], [285, 150, 34, 46], [370, 85, 68, 40], [430, 180, 30, 20]].forEach(([x, y, a, b]) => { g.beginPath(); g.ellipse(x, y, a, b, .3, 0, TAU); g.fill(); }); g.fillStyle = '#e8605a'; g.beginPath(); g.arc(415, 112, 9, 0, TAU); g.fill(); });
   const orb = put(globe, new T.SphereGeometry(.36, 32, 24), new T.MeshStandardMaterial({ map: earth.tex, roughness: .4 })); put(globe, new T.TorusGeometry(.43, .025, 8, 40, Math.PI * 1.1), mat('#e9a83c'), [0, 0, 0], { r: [0, 0, -Math.PI * .55] });
   // 火箭
-  const rocket = group(scene, [6.15, 1.12, 1.92]); put(rocket, new T.LatheGeometry([[0, 0], [.13, 0], [.17, .2], [.15, .46], [.07, .66], [0, .72]].map(p => new T.Vector2(...p)), 24), mat('#fff7e6', { side: T.DoubleSide })); put(rocket, new T.ConeGeometry(.1, .2, 20), mat('#e8605a'), [0, .66, 0]); ball(rocket, .06, '#5b8fd6', [0, .38, .14], { s: [1, 1, .5] });
+  const rocket = group(scene, [8.15, 1.12, 1.92]); put(rocket, new T.LatheGeometry([[0, 0], [.13, 0], [.17, .2], [.15, .46], [.07, .66], [0, .72]].map(p => new T.Vector2(...p)), 24), mat('#fff7e6', { side: T.DoubleSide })); put(rocket, new T.ConeGeometry(.1, .2, 20), mat('#e8605a'), [0, .66, 0]); ball(rocket, .06, '#5b8fd6', [0, .38, .14], { s: [1, 1, .5] });
   [0, 1, 2].forEach(i => { const f = group(rocket, [0, 0, 0], i / 3 * TAU); box(f, .05, .2, .16, '#e8605a', [0, .08, .19], { rad: .02 }); }); const flame = put(rocket, new T.ConeGeometry(.1, .4, 16), new T.MeshBasicMaterial({ color: '#ffb340', toneMapped: false }), [0, -.2, 0], { r: [Math.PI, 0, 0], cast: false });
   // 小幫手
-  const bots = [-1, 0, 1].map(i => { const b = robot(accent); b.i = i; b.home = [6.6 + i * .78 * Math.cos(.9), 4.7 + i * .78 * Math.sin(.9)]; b.root.position.set(b.home[0], .22, b.home[1]); b.root.rotation.y = -.9; scene.add(b.root); return b; });
+  const bots = [-1, 0, 1].map(i => { const b = robot(accent); b.i = i; b.home = [8.4 + i * .78 * Math.cos(.9), 9.0 + i * .78 * Math.sin(.9)]; b.root.position.set(b.home[0], .22, b.home[1]); b.root.rotation.y = -.9; scene.add(b.root); return b; });
   // 彩帶
   const N = 130, conf = new T.InstancedMesh(new T.PlaneGeometry(.13, .2), new T.MeshBasicMaterial({ side: T.DoubleSide, toneMapped: false }), N), bits = [];
-  for (let i = 0; i < N; i++) { bits.push({ x: (Math.random() - .5) * 11, y: Math.random() * 7, z: (Math.random() - .5) * 8 + 1, v: 1.2 + Math.random() * 1.3, r: Math.random() * 6 }); conf.setColorAt(i, new T.Color(['#e8605a', '#f2b632', '#5b8fd6', '#7ea35c', '#f6a8c0'][i % 5])); }
+  for (let i = 0; i < N; i++) { bits.push({ x: (Math.random() - .5) * 17, y: Math.random() * 7, z: (Math.random() - .5) * 13 + 2, v: 1.2 + Math.random() * 1.3, r: Math.random() * 6 }); conf.setColorAt(i, new T.Color(['#e8605a', '#f2b632', '#5b8fd6', '#7ea35c', '#f6a8c0'][i % 5])); }
   conf.visible = false; conf.frustumCulled = false; scene.add(conf);
 
   // --- 日常劇情 ---
-  const crew = createCrew({ T, scene, cast, home, put, box, ball, cyl, cap, group, mat, fur, animate, canvasTex, robot, accent, tell, calm, idleSpot: JOBS.idle.at });
+  const crew = createCrew({ T, scene, cast, home, put, box, ball, cyl, cap, group, mat, fur, animate, canvasTex, robot, bakeParts, accent, tell, calm, idleSpot: JOBS.idle.at });
   const catTag = document.createElement('div'); catTag.className = 'tag'; catTag.innerHTML = '<b></b>'; catTag.firstChild.textContent = STAFF.cat.name; labels.append(catTag);
   const mark = put(scene, new T.RingGeometry(.22, .32, 32), new T.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0 }), [0, .08, 0], { r: [-Math.PI / 2, 0, 0], cast: false, receive: false });
 
   // --- 鏡頭 ---
   const camera = new T.PerspectiveCamera(30, 1, .5, 90); const ctl = new T.OrbitControls(camera, renderer.domElement);
-  const dir = new T.Vector3(0, .8, 1).normalize(); ctl.target.set(0, .75, -.35);
+  const dir = new T.Vector3(0, .8, 1).normalize(); ctl.target.set(0, .75, 1.5);
   Object.assign(ctl, { enablePan: false, enableDamping: true, dampingFactor: .08, minAzimuthAngle: -.6, maxAzimuthAngle: .6, minPolarAngle: .45, maxPolarAngle: 1.25 });
   let W = 0, H = 0;
   function resize(reset) {
     W = stage.clientWidth; H = stage.clientHeight; if (!W || !H) return; const I = inset(), vw = Math.max(200, W - I.right), vh = Math.max(200, H - I.top - I.bottom);
     renderer.setSize(W, H); camera.aspect = W / H; camera.setViewOffset(W, H, I.right / 2, (I.bottom - I.top) / 2, W, H);
-    // 讓整間辦公室剛好放進沒被面板蓋住的範圍
-    const tan = Math.tan(camera.fov * Math.PI / 360), need = Math.max(5.3 / (tan * vh / H), 8.7 / (tan * vw / H)); const dist = need + 1.5;
+    // 讓整間辦公室剛好放進沒被面板蓋住的範圍：試著拉遠到四個角都看得到，再上下置中
+    const probe = new T.PerspectiveCamera(camera.fov, W / H, .5, 200), q = new T.Vector3(), X = ROOM.x + .3, corners = [[X, 0, ROOM.front + .3], [X, 4, ROOM.back], [0, 4, ROOM.back], [0, -.5, ROOM.front + .3]]; let dist = 16;
+    for (; dist < 90; dist += .4) { let lo = -9, hi = 9, box; for (let i = 0; i < 14; i++) { ctl.target.z = (lo + hi) / 2; probe.position.copy(ctl.target).addScaledVector(dir, dist); probe.lookAt(ctl.target); probe.updateMatrixWorld();
+        box = corners.map(c => q.set(...c).project(probe).clone()); const up = Math.max(...box.map(b => b.y)), dn = Math.min(...box.map(b => b.y)); if (up + dn > 0) hi = ctl.target.z; else lo = ctl.target.z; }
+      if (box.every(b => Math.abs(b.x) <= vw / W && Math.abs(b.y) <= vh / H)) break; }
     ctl.minDistance = dist * .4; ctl.maxDistance = dist * 1.12;
     const d = reset ? dir.clone() : camera.position.clone().sub(ctl.target).normalize(); camera.position.copy(ctl.target).addScaledVector(d, dist); ctl.update();
   }
@@ -536,7 +608,7 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
   const ray = new T.Raycaster(), ptr = new T.Vector2(), hits = [...Object.values(cast).map(c => c.hit), ...crew.hits, calMesh, cooler], ground = new T.Plane(new T.Vector3(0, 1, 0), 0), spot = new T.Vector3(); let down = null, hover = null;
   const pick = e => { const r = renderer.domElement.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(ptr, camera); return ray.intersectObjects(hits, false).find(x => x.object.userData.key !== 'boss' || crew.bossIn)?.object.userData.key || null; };
   renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-  renderer.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { const k = pick(e); if (k) { poke(k); onPoke(k, jobs[k] ? jobs[k].x : k === 'dou' && busy() && lead || null); } else if (ray.ray.intersectPlane(ground, spot) && Math.abs(spot.x) < 8 && spot.z > -6 && spot.z < 6 && crew.bossTo(spot.x, spot.z)) { mark.position.set(spot.x, .08, spot.z); mark.material.opacity = 1; } } down = null; });
+  renderer.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { const k = pick(e); if (k) { poke(k); onPoke(k, jobs[k] ? jobs[k].x : k === 'dou' && busy() && lead || null); } else if (ray.ray.intersectPlane(ground, spot) && Math.abs(spot.x) < ROOM.x && spot.z > ROOM.back && spot.z < ROOM.front && crew.bossTo(spot.x, spot.z)) { mark.position.set(spot.x, .08, spot.z); mark.material.opacity = 1; } } down = null; });
   renderer.domElement.addEventListener('pointermove', e => { if (down) return; hover = pick(e); renderer.domElement.style.cursor = hover ? 'pointer' : 'grab'; });
   renderer.domElement.addEventListener('dblclick', () => resize(true));
 
@@ -546,7 +618,7 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
   const busy = () => phase !== 'idle' && !(phase === 'done' && time - doneAt > 12);   // Claude 收工一陣子後，辦公室回到日常
   const has = ph => list.some(x => x.ph === ph), nameOf = s => String(s.task || s.project || '任務').replace(/\s+/g, ' ').trim();
   function setState(items) {
-    list = items.map(x => ({ ...x, ph: JOBS[x.s.phase] ? x.s.phase : 'working' }));
+    list = items.map(x => ({ ...x, ph: jobKey(x.s) }));
     const ids = new Set(list.map(x => x.s.id)); for (const m of [doneOf, seat]) for (const id of m.keys()) if (!ids.has(id)) m.delete(id);
     for (const x of list) { if (x.ph !== 'done') doneOf.delete(x.s.id); else if (!doneOf.has(x.s.id)) { doneOf.set(x.s.id, first && list.length > 1 ? -99 : time); if (!first || list.length === 1) doneAt = time; } }
     if (items.length) first = false;
@@ -555,13 +627,13 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     lead = on.find(x => x.ph === 'waiting') || on.find(x => lead && x.s.id === lead.s.id) || on[0] || list.find(x => x.ph === 'done') || null;
     phase = lead ? lead.ph : 'idle'; color.set(lead ? lead.color : '#7ea35c');
     // 分配座位：同一個任務盡量留在同一個人手上
-    const prevSeat = new Map(seat), taken = {}, desks = ['hu', 'lu', 'lin', 'lan']; seat.clear(); jobs = {};
+    const prevSeat = new Map(seat), taken = {}, desks = ['hu', 'lu', 'lin', 'lan', 'wa', 'pi', 'yun', 'bi']; seat.clear(); jobs = {};
     const give = (x, k, act) => { taken[k] = 1; seat.set(x.s.id, k); jobs[k] = { act, x }; }, order = [...on].sort((a, b) => (a.s.startedAt || 0) - (b.s.startedAt || 0) || (a.s.id < b.s.id ? -1 : 1)), rest = [];
     for (const x of order) { const J = JOBS[x.ph]; if (J.who && !taken[J.who]) give(x, J.who, J.act); else if (x === lead && !J.who) seat.set(x.s.id, 'dou'); else rest.push(x); }
     for (const x of rest) { const old = prevSeat.get(x.s.id), k = desks.includes(old) && !taken[old] ? old : desks.find(d => !taken[d]); if (k) give(x, k, { thinking: 'think', waiting: 'wave', reading: 'read', searching: 'read' }[x.ph] || 'type'); }
     const key = JSON.stringify(list.map(x => [x.s.id, x.s.task, x.ph, (x.s.plan || []).map(p => [p.content, p.status])])); if (key !== boardKey) { boardKey = key; board.redraw(list); }
     const many = on.length > 1;
-    for (const k in cast) { const w = jobs[k] ? jobs[k].x : k === 'dou' && lead && !JOBS[phase].who && phase !== 'idle' ? lead : null, L = cast[k].label, n = w && many ? [...nameOf(w.s)] : null, t = n ? n.slice(0, 9).join('') + (n.length > 9 ? '…' : '') : STAFF[k].job;
+    for (const k in cast) { const w = jobs[k] ? jobs[k].x : k === 'dou' && lead && !JOBS[phase].who && phase !== 'idle' ? lead : null, L = cast[k].label, n = w && many ? [...nameOf(w.s)] : null, lim = k in FRONT ? 5 : 7, t = n ? n.slice(0, lim).join('') + (n.length > lim ? '…' : '') : STAFF[k].job;
       L.classList.toggle('on', !!w); L.style.background = w ? w.color : ''; if (L.lastChild.textContent !== t) L.lastChild.textContent = t; }
   }
   function poke(k = 'dou') { if (cast[k]) cast[k].poke = 1; }
@@ -598,7 +670,7 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     if (gap <= 0) return; const dt = Math.min(.05, gap / 1000); prev = now; time += dt; frames++;
     const B = busy(), J = JOBS[B ? phase : 'idle'];
     // 黑糖走路（Claude 忙的時候跟著任務走，其他時候照劇情）
-    const p = dou.root.position, dx = J.at[0] - p.x, dz = J.at[1] - p.z, d = Math.hypot(dx, dz); let face, pose = J.pose;
+    const p = dou.root.position, far = J.at[0], via = p.z > AISLE + .1 ? [-1.5, AISLE] : p.z > 3.8 && Math.abs(far) > 2.2 ? [Math.sign(far) * 1.6, 3.5] : J.at, dx = via[0] - p.x, dz = via[1] - p.z, d = Math.hypot(dx, dz); let face, pose = J.pose;
     if (B) {
     if (d > .06) { const st = Math.min(d, dt * (d > 3 ? 5.2 : 3.6)); p.x += dx / d * st; p.z += dz / d * st; face = Math.atan2(dx, dz); pose = 'walk'; } else face = Math.atan2(J.look[0] - p.x, J.look[1] - p.z);
     let da = (face - dou.root.rotation.y) % TAU; if (da > Math.PI) da -= TAU; if (da < -Math.PI) da += TAU; dou.root.rotation.y += da * (1 - Math.exp(-9 * dt));
@@ -618,7 +690,7 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     fade(code, has('editing')); fade(term, has('running'));
     if (frames % (has('running') ? 5 : 40) === 0) { const cc = new T.Color(); for (let i = 0; i < leds.count; i++) leds.setColorAt(i, cc.set(Math.random() < (has('running') ? .65 : .3) ? ['#8fe36b', '#ffc94d', '#6cc7ff'][i % 3] : '#5a6a76')); leds.instanceColor.needsUpdate = true; }
     if (has('running')) crank.rotation.z -= dt * 6; orb.rotation.y += dt * (has('web') ? 4 : .25);
-    const L = has('publishing') ? (time % 2.8) / 2.8 : 0; rocket.position.y = 1.12 + (L > .2 ? Math.pow((L - .2) / .8, 2) * 8 : 0); rocket.position.x = 6.15 + (L && L < .2 ? Math.sin(time * 60) * .015 : 0); flame.visible = L > 0; flame.scale.y = .8 + Math.random() * .5;
+    const L = has('publishing') ? (time % 2.8) / 2.8 : 0; rocket.position.y = 1.12 + (L > .2 ? Math.pow((L - .2) / .8, 2) * 8 : 0); rocket.position.x = 8.15 + (L && L < .2 ? Math.sin(time * 60) * .015 : 0); flame.visible = L > 0; flame.scale.y = .8 + Math.random() * .5;
     bots.forEach((b, n) => { const go = has('delegating'); let tx = b.home[0], tz = b.home[1], ty = .22; if (go) { const a = time * .75 + n * 2.1; tx = Math.sin(a) * 2.6; tz = .5 + Math.cos(a) * 2.5; ty = .05; } const q = b.root.position, ex = tx - q.x, ez = tz - q.z, e = Math.hypot(ex, ez), st = Math.min(e, dt * 4.2); if (e > .01) { q.x += ex / e * st; q.z += ez / e * st; } q.y = damp(q.y, e < .4 ? ty : .05, 8, dt);
       const mv = e > .03; const f = mv ? Math.atan2(ex, ez) : -.9; let r = (f - b.root.rotation.y) % TAU; if (r > Math.PI) r -= TAU; if (r < -Math.PI) r += TAU; b.root.rotation.y += r * (1 - Math.exp(-8 * dt)); b.b.position.y = mv ? Math.abs(Math.sin(time * 11 + n)) * .07 : 0; b.legs.forEach((l, i) => l.rotation.x = mv ? Math.sin(time * 11 + n + i * Math.PI) * .8 : 0); });
     conf.visible = party; if (party) { const q = new T.Object3D(); bits.forEach((b, i) => { b.y -= b.v * dt; if (b.y < 0) b.y += 7; q.position.set(b.x + Math.sin(time * 2 + b.r) * .2, b.y, b.z); q.rotation.set(time * 2 + b.r, time * 3 + b.r, 0); q.updateMatrix(); conf.setMatrixAt(i, q.matrix); }); conf.instanceMatrix.needsUpdate = true; }
@@ -631,7 +703,7 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     const low = !B && crew.shownOf('dou') === 'sleep'; if (!B) { emote.textContent = 'Zzz'; emote.dataset.k = 'Zzz'; } else { emote.textContent = J.emote || ''; emote.dataset.k = J.emote || ''; }
     for (const k in bubbles) { const b = bubbles[k]; if (now > b.until) { b.el.classList.remove('show'); continue; } const q = k === 'cat' ? cq : cast[k].root.position; place(b.el, q.x, k === 'cat' ? q.y + 1.25 : 2.85 + (crew.shownOf(k) === 'sit' || (k === 'dou' && low) ? -.3 : 0), q.z); b.el.style.zIndex = Math.round(q.z * 10 + 100); }
     place(emote, p.x + .55, low ? 2.7 : 2.95, p.z); emote.hidden = (B ? !J.emote || d > .06 : !low) || bubbles.dou.el.classList.contains('show');
-    if (quota !== null) place(quotaTag, -2.95, 2.5, -5.4);
+    if (quota !== null) place(quotaTag, -4.45, 2.5, -5.4);
   }
   // 把鏡頭拉近的動作交給使用者：滾輪縮放、拖曳轉角度、雙擊復原
   setState([]); requestAnimationFrame(loop);

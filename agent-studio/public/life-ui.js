@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const pad = n => String(n).padStart(2, '0'), dayOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const hm = t => new Date(t).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
-const WHO = { dou: '黑糖', hu: '阿虎', lu: '鹿鹿', lin: '鱗鱗', lan: '藍藍' };
+const WHO = { dou: '黑糖', hu: '阿虎', lu: '鹿鹿', lin: '鱗鱗', lan: '藍藍', yun: '雲雲', wa: '青青', pi: '琵琵', bi: '小鼻' };
 
 // 今天該布置什麼節日（農曆節日用瀏覽器內建的農曆換算）
 export function festivalOf(d = new Date()) {
@@ -45,8 +45,8 @@ export function startLife(office, openPane) {
   }
   // 沒有 Claude 寫的閒聊時，直接聊今天的新聞標題（不扣 token）
   function feedCrew() {
-    if (!crew) return; const fresh = L && L.chat && Date.now() - L.chat.at < 36 * 36e5, ks = ['lan', 'lu', 'hu', 'lin'];
-    const plain = news.slice(0, 6).flatMap((n, i) => [{ who: ks[i % 4], text: '你們有看到嗎？「' + n.title.slice(0, 44) + '」' }, { who: ks[(i + 1) % 4], text: ['真的假的，我等等去看', '出處是' + n.source + '，可以點新聞面板看原文', '休息時間聊這個剛好', '喔，這則我早上有看到'][i % 4] }]);
+    if (!crew) return; const fresh = L && L.chat && Date.now() - L.chat.at < 36 * 36e5, ks = ['lan', 'lu', 'pi', 'hu', 'yun', 'lin', 'wa', 'bi'];
+    const plain = news.slice(0, 6).flatMap((n, i) => [{ who: ks[i % 8], text: '你們有看到嗎？「' + n.title.slice(0, 44) + '」' }, { who: ks[(i + 1) % 8], text: ['真的假的，我等等去看', '出處是' + n.source + '，可以點新聞面板看原文', '休息時間聊這個剛好', '喔，這則我早上有看到'][i % 4] }]);
     crew.setData({ todos: L ? L.todos.filter(t => !t.doneAt) : [], lines: fresh ? L.chat.lines : plain });
   }
 

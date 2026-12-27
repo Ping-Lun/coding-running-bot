@@ -328,7 +328,7 @@ details summary{cursor:pointer;font-weight:900;font-size:15px}
   <section class="pane" id="p-todo">
     <div><h3>待辦 <span class="more" id="todoCount"></span></h3>
       <form id="todoForm"><input class="fld" id="todoIn" maxlength="120" style="width:100%" placeholder="要做什麼" aria-label="待辦內容" autocomplete="off">
-        <div class="row" style="margin-top:8px"><select class="fld" id="todoWho" aria-label="交給誰"><option value="dou">黑糖</option><option value="hu">阿虎</option><option value="lu">鹿鹿</option><option value="lin">鱗鱗</option><option value="lan">藍藍</option></select>
+        <div class="row" style="margin-top:8px"><select class="fld" id="todoWho" aria-label="交給誰"><option value="dou">黑糖</option><option value="hu">阿虎</option><option value="lu">鹿鹿</option><option value="lin">鱗鱗</option><option value="lan">藍藍</option><option value="yun">雲雲</option><option value="wa">青青</option><option value="pi">琵琵</option><option value="bi">小鼻</option></select>
         <input class="fld" type="time" id="todoDue" aria-label="提醒時間，可不填" title="提醒時間，可不填"><button class="mini go">加入</button></div><p class="err" id="todoErr"></p></form>
       <ul class="todos" id="todoList"></ul><details id="doneBox" hidden><summary id="doneSum" style="font-size:13px;margin-top:10px"></summary><ul class="todos" id="doneList"></ul></details></div>
     <div><h3>交辦給 Claude <span class="more">會扣用量</span></h3>
@@ -394,7 +394,7 @@ const fmt = ms => { ms = Math.max(0, ms); const s = Math.floor(ms/1000), h = Mat
 const ago = t => { const s = Math.round((Date.now() + offset - t)/1000); return s < 60 ? s + ' 秒前' : s < 3600 ? Math.floor(s/60) + ' 分前' : Math.floor(s/3600) + ' 小時前'; };
 
 // 所有對話的任務都放進同一間辦公室。已經結束、又沒在動的對話不佔位子
-const COLORS = ['#22855b','#2f74c8','#c2571a','#9445c2','#c03d80','#0f7f92'], colorOf = new Map();
+const COLORS = ['#22855b','#2f74c8','#c2571a','#9445c2','#c03d80','#0f7f92','#8a5a12','#5458c9','#5c6b2a'], colorOf = new Map();
 function active(){
   const all = state.sessions.filter(s => !s.ended && s.phase !== 'idle');
   return (all.length ? all : state.sessions.slice(0, 1)).slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0));
@@ -666,6 +666,10 @@ const TALK = {
   lu: {on:['這份檔案好長喔','別吵，我在找重點！'], any:['書都排好了，要找什麼？','我把資料分好類了']},
   lin: {on:['指令跑跑跑！','祈禱這次測試會過'], any:['機房一切正常','我的鱗片會防靜電喔']},
   lan: {on:['我去外面查一下！','包裹準備起飛'], any:['今天風很順','有東西要送就找我']},
+  yun: {on:['我來調一下版面','這個顏色再暖一點'], any:['今天想畫點什麼','色鉛筆又少一支']},
+  wa: {on:['開始抓蟲，呱！','每個按鈕我都點看看'], any:['罐子還很空，好現象','呱？']},
+  pi: {on:['我把它寫清楚','標題先定下來'], any:['有錯字嗎？我幫你看','說明書要天天更新']},
+  bi: {on:['我一行一行看','等等，這裡怪怪的'], any:['要審查就交給我','這味道……是新程式']},
 };
 const say = (text, ms) => office && office.say(text, ms);
 const poke = () => office && office.poke();
@@ -709,7 +713,7 @@ if (Q.get('demo') === 'multi') demoMany(); else if (Q.has('demo')) demo(Q.get('d
 // ?demo=multi：同時三個任務
 function demoMany(){
   const t0 = Date.now(), mk = (id, task, phase, action, n, d) => ({id, project: id, task, phase, action, tools: 6, files: [], startedAt: t0 + n, taskStartedAt: t0, updatedAt: Date.now(), log: [{t: t0 + n * 900, phase, text: action}], plan: ['看程式','修改','測試','發布'].slice(0, n + 1).map((c, i) => ({content: c, status: i < d ? 'completed' : i === d ? 'in_progress' : 'pending'}))});
-  const go = () => { state = {now: Date.now(), sessions: [mk('shop', '修好購物車金額算錯的問題', 'editing', '修改 cart.ts', 3, 1), mk('blog', '幫部落格加上深色模式', 'editing', '修改 theme.css', 2, 1), mk('paper', '整理論文參考文獻格式', 'reading', '閱讀 refs.bib', 1, 0)]}; if (Q.get('n') === '4') state.sessions.push(mk('api', '確認要不要刪掉舊的 API', 'waiting', '在等你回答問題', 2, 1)); offset = 0; render(); };
+  const go = () => { state = {now: Date.now(), sessions: [mk('shop', '修好購物車金額算錯的問題', 'editing', '修改 cart.ts', 3, 1), mk('blog', '幫部落格加上深色模式', 'editing', '修改 theme.css', 2, 1), mk('paper', '整理論文參考文獻格式', 'reading', '閱讀 refs.bib', 1, 0)]}; if (+Q.get('n') >= 4) state.sessions.push(mk('api', '確認要不要刪掉舊的 API', 'waiting', '在等你回答問題', 2, 1)); if (+Q.get('n') >= 9) state.sessions.push(mk('docs', '補上安裝說明', 'editing', '修改 README.md', 2, 2), mk('test', '跑一次完整測試', 'running', '執行 npm test', 1, 0), mk('pr', '看這次改了什麼', 'running', '執行 git diff', 1, 1), mk('news', '查最新的套件版本', 'web', '搜尋網頁', 1, 0), mk('site', '部署首頁', 'running', '執行 npm run build', 1, 0)); offset = 0; render(); };
   go(); setInterval(go, 700);
 }
 // ?demo：不接 Claude，自己輪播所有動作；?demo=running 只看一種
