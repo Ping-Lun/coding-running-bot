@@ -17,7 +17,8 @@ const GOSSIP = [['聽說老闆昨天又忘記喝水', '難怪他一直說渴', '
 
 export function createCrew(X) {
   const { T, scene, cast, home, put, box, ball, cyl, cap, group, mat, fur, animate, canvasTex, robot, accent, tell } = X;
-  const A = {}; let mode = 'auto', since = 0, step = 0, stepAt = 0, now = 0, data = { todos: [], lines: [] }, bossIn = false, bossTouch = -99, groupAt = 60, phraseAt = 12, onMode = () => {}, focusK = null;
+  const A = {}; let mode = 'auto', since = 0, step = 0, stepAt = 0, now = 0, data = { todos: [], lines: [] }, bossIn = false, bossTouch = -99, groupAt = 60, phraseAt = 12, onMode = () => {}, jobs = {};
+  const F = k => k in jobs;   // 這位員工正在替 Claude 做某個任務
   for (const k in cast) { const c = cast[k]; A[k] = { k, c, path: [], look: null, pose: 'stand', until: 0, job: 'work', moving: false };
     const cup = c.items.cup = group(c.armR, [0, -.5, .1]); cyl(cup, .085, .065, .2, '#f3dcc0', [0, 0, 0]); cyl(cup, .09, .09, .03, '#fff7e6', [0, .11, 0]); cyl(cup, .012, .012, .2, '#e8605a', [.02, .18, 0]); cup.rotation.x = 1.4; cup.visible = false; }
   cast.boss.root.visible = false; cast.boss.root.position.set(DOOR[0], 0, DOOR[1]);
@@ -65,7 +66,7 @@ export function createCrew(X) {
   const desk = (k, fast) => { if (k === 'dou') go(A.dou, ...X.idleSpot, [-1.2, 9], 'sleep', fast); else go(A[k], home[k][0], home[k][1], [home[k][0] * .9, 9], { hu: 'type', lu: 'read', lin: 'type', lan: 'type' }[k], fast); };
   const say = (k, t, ms = 3800) => tell(k, t, ms);
   const set = m => { mode = m; since = now; step = 0; stepAt = now; if (m !== 'snack' && cart.visible) cartGo = 'out'; for (const k in A) A[k].until = now + rand(3, 40); onMode(m); };
-  const arrived = ks => ks.every(k => k === focusK || (!A[k].path.length));
+  const arrived = ks => ks.every(k => F(k) || (!A[k].path.length));
 
   // ---------- 劇情 ----------
   let gang = [], talk = [];
@@ -79,36 +80,36 @@ export function createCrew(X) {
         if (a.job === 'work' || (same && a.job !== 'lounge' && a.job !== 'round')) desk(k);
         else if (a.job === 'coffee') go(a, 6.0, -.95, [9, -.6], 'drink'); else if (a.job === 'water') go(a, -2.2, -4.5, [-3.2, -5.6], 'drink'); else if (a.job === 'lounge') go(a, ...LOUNGE[k], [.55, 3.95], 'sit');
         else if (a.job === 'visit') go(a, EXIT[a.pal][0] * .93, EXIT[a.pal][1] + .7, home[a.pal], 'talk'); else dousRound(); }
-      if (now > groupAt && !gang.length) { gang = [...DESK].filter(k => k !== focusK).sort(() => Math.random() - .5).slice(0, 3); talk = pick(GOSSIP); step = 0; stepAt = now; gang.spot = [[-1.6, -3.2], [1.9, -3.2], [2.3, 2.6], [-1.4, 1.2]].sort((p, q) => bossIn ? Math.hypot(q[0] - bossPos.x, q[1] - bossPos.z) - Math.hypot(p[0] - bossPos.x, p[1] - bossPos.z) : Math.random() - .5)[0]; }
+      if (now > groupAt && !gang.length) { gang = [...DESK].filter(k => !F(k)).sort(() => Math.random() - .5).slice(0, 3); talk = pick(GOSSIP); step = 0; stepAt = now; gang.spot = [[-1.6, -3.2], [1.9, -3.2], [2.3, 2.6], [-1.4, 1.2]].sort((p, q) => bossIn ? Math.hypot(q[0] - bossPos.x, q[1] - bossPos.z) - Math.hypot(p[0] - bossPos.x, p[1] - bossPos.z) : Math.random() - .5)[0]; }
       if (gang.length) whisper(() => { gang = []; groupAt = now + rand(70, 130); });
     },
-    gossip() { if (!gang.length) { gang = DESK.filter(k => k !== focusK); talk = [...pick(GOSSIP), ...pick(GOSSIP)]; gang.spot = bossIn && bossPos.x < 0 ? [1.9, -2.6] : [-1.5, -2.6]; } desk('dou'); whisper(() => { gang = []; groupAt = now + 90; set('auto'); }); },
+    gossip() { if (!gang.length) { gang = DESK.filter(k => !F(k)); talk = [...pick(GOSSIP), ...pick(GOSSIP)]; gang.spot = bossIn && bossPos.x < 0 ? [1.9, -2.6] : [-1.5, -2.6]; } desk('dou'); whisper(() => { gang = []; groupAt = now + 90; set('auto'); }); },
     meet() {
       STAFF.forEach(k => go(A[k], ...MEET[k], [0, 2.6], talk.who === k ? 'talk' : 'listen')); if (bossIn) go(A.boss, 0, 2.7, [0, -2], 'listen');
-      if (step === 0) { talk = []; if ((arrived(STAFF) && now - since > 1) || now - since > 12) { step = 1; stepAt = now; talk = STAFF.filter(k => k !== focusK).flatMap(k => { const l = data.todos.filter(t => t.who === k).slice(-2); return l.length ? l.map((t, i) => [k, (i ? '還有「' : '我這邊還沒做完的是「') + t.text + '」']) : [[k, pick(['我手上的都打勾了', '目前沒有待辦，可以接新的'])]]; }); talk.unshift(['dou', '開會囉，每人報告最近兩件']); talk.push(['dou', '好，散會，各自加油']); talk.i = 0; } }
+      if (step === 0) { talk = []; if ((arrived(STAFF) && now - since > 1) || now - since > 12) { step = 1; stepAt = now; talk = STAFF.filter(k => !F(k)).flatMap(k => { const l = data.todos.filter(t => t.who === k).slice(-2); return l.length ? l.map((t, i) => [k, (i ? '還有「' : '我這邊還沒做完的是「') + t.text + '」']) : [[k, pick(['我手上的都打勾了', '目前沒有待辦，可以接新的'])]]; }); talk.unshift(['dou', '開會囉，每人報告最近兩件']); talk.push(['dou', '好，散會，各自加油']); talk.i = 0; } }
       else if (now >= stepAt) { if (talk.i >= talk.length) return set('auto'); const [k, t] = talk[talk.i++]; talk.who = k; say(k, t, 3900); stepAt = now + 4.1; }
     },
     rest() {
       STAFF.forEach(k => go(A[k], ...LOUNGE[k], [.55, 3.95], 'sit')); if (now - since > 240) return set('auto');
-      if (now - since > 5 && now >= stepAt) { const l = data.lines; if (l.length) { const c = l[step++ % l.length]; if (c.who !== focusK) say(c.who, c.text, 4600); } stepAt = now + 4.9; }
+      if (now - since > 5 && now >= stepAt) { const l = data.lines; if (l.length) { const c = l[step++ % l.length]; if (!F(c.who)) say(c.who, c.text, 4600); } stepAt = now + 4.9; }
     },
     greet() {
       STAFF.forEach(k => go(A[k], ...LINEUP[k], step < 2 ? [bossPos.x, bossPos.z] : [0, 1.4], step === 1 ? 'bow' : 'stand', true));
       if (step === 0 && ((arrived(STAFF) && now - since > .5) || now - since > 8)) { enter(); go(A.boss, 0, 4.9, [0, 0], 'stand'); A.boss.path = [[0, 4.9], [0, .9]]; A.boss.dx = 0; A.boss.dz = .9; step = 1; stepAt = now + 1.2; talk = []; }
-      if (step === 1 && now > stepAt && !talk.length) { talk = [1]; STAFF.forEach(k => k !== focusK && say(k, k === 'dou' ? '老闆好！今天一切順利' : '老闆好！', 2800)); }
+      if (step === 1 && now > stepAt && !talk.length) { talk = [1]; STAFF.forEach(k => !F(k) && say(k, k === 'dou' ? '老闆好！今天一切順利' : '老闆好！', 2800)); }
       if (step === 1 && !A.boss.path.length && now > stepAt + 1.5) { step = 2; stepAt = now + 4.5; say('boss', pick(PHRASES.boss), 4200); }
       if (step === 2 && now > stepAt) { talk = []; bossTouch = now - 50; set('work'); SCENES.work.end = now + 45; }
     },
     snack() {
       if (step === 0) { cart.visible = true; cart.position.set(DOOR[0], 0, DOOR[1]); cartGo = [.1, 1.0]; step = 1; stepAt = now + 5; say('lan', '下午茶來囉！', 3200); }
       STAFF.forEach(k => go(A[k], ...CART[k], [.1, 1.0], now > stepAt ? 'drink' : 'stand')); if (bossIn) go(A.boss, 1.7, 3.0, [.1, 1], now > stepAt ? 'drink' : 'stand');
-      if (now > stepAt + step * 4 && step < 7) { say(pick(STAFF.filter(k => k !== focusK)), pick(['珍奶半糖剛剛好', '布丁是我的！', '這個蛋糕好鬆軟', '吃飽才有力氣寫程式', '留一塊給老闆', '再一杯就好']), 3400); step++; }
+      if (now > stepAt + step * 4 && step < 7) { say(pick(STAFF.filter(k => !F(k))), pick(['珍奶半糖剛剛好', '布丁是我的！', '這個蛋糕好鬆軟', '吃飽才有力氣寫程式', '留一塊給老闆', '再一杯就好']), 3400); step++; }
       if (now - since > 45) { cartGo = 'out'; set('auto'); }
     },
   };
   function dousRound() { const a = A.dou; if (!a.path.length && now > (a.next || 0)) { const k = pick(DESK); a.spot = [Math.sign(home[k][0]) * 2.4, home[k][1] < -2 ? -1.6 : 1.4, home[k]]; a.next = now + rand(7, 12); } if (a.spot) go(a, a.spot[0], a.spot[1], a.spot[2], 'hold'); }
   function whisper(end) {
-    const [x, z] = gang.spot; gang = Object.assign(gang.filter(k => k !== focusK), { spot: gang.spot }); if (gang.length < 2) return end();
+    const [x, z] = gang.spot; gang = Object.assign(gang.filter(k => !F(k)), { spot: gang.spot }); if (gang.length < 2) return end();
     if (bossNear({ x, z }, 3.1) && step > 0) { gang.forEach((k, i) => { say(k, ['咳咳…在忙在忙', '對，這個數據很重要', '我先回去工作了', '老闆好…'][i % 4], 2600); A[k].job = 'work'; A[k].until = now + 25; desk(k, true); }); return end(); }
     gang.forEach((k, i) => { const t = i / gang.length * TAU + .5; go(A[k], x + Math.sin(t) * 1.0, z + Math.cos(t) * .95, [x, z], 'gossip'); });
     if (step === 0 && (arrived(gang) || now - stepAt > 12)) { step = 1; stepAt = now; } if (step > 0 && now >= stepAt) { if (step > talk.length) return end(); say(gang[(step - 1) % gang.length], talk[step - 1], 3400); step++; stepAt = now + 3.7; }
@@ -138,7 +139,7 @@ export function createCrew(X) {
     if (mode === 'auto' && now > troubleAt) { troubleAt = now + rand(200, 360); mischief(); }
   }
   function fixTrouble() {
-    const q = trouble, by = focusK === 'hu' ? 'lin' : 'hu'; rescue = q.step >= 2 ? by : null;
+    const q = trouble, by = ['hu', 'lin', 'lan', 'lu'].find(k => !F(k)) || 'hu'; rescue = q.step >= 2 ? by : null;
     if (q.step === 0 && cat.arrived && now - cat.at > 1.4) { q.step = 1; q.t = now; say('cat', q.kind === 'mug' ? '（推）' : 'asdfjkl;;;;', 3000); }
     if (q.step === 1 && q.kind === 'mug') { const f = Math.min(1, (now - q.t) / .55); mug.position.set(MUG[0] + .9 * f, MUG[1] * (1 - f * f) + .08 * f, MUG[2] + .5 * f); mug.rotation.z = -f * 1.6; if (f === 1) { spill.visible = true; spill.material.opacity = .75; } }
     if (q.step === 1 && now - q.t > 1.6) { q.step = 2; q.t = now; say(by, q.kind === 'mug' ? '年糕！我的咖啡！' : '年糕！那是我的鍵盤！', 3200); if (q.kind === 'mug') catGo([1.8, 3.0], 'sit', 6, 0, true), cat.path.unshift([-3.55, 1.6]); }
@@ -175,12 +176,12 @@ export function createCrew(X) {
   }
 
   // ---------- 每格更新 ----------
-  function update(dt, time, S) {   // S: { focus: 正在替 Claude 工作的員工, act, busy: Claude 有沒有在忙, party }
-    now = time; focusK = S.focus; if (mode === 'work' && SCENES.work.end && now > SCENES.work.end) { SCENES.work.end = 0; set('auto'); }
+  function update(dt, time, S) {   // S: { jobs: { 員工: { act } } 正在替 Claude 工作的人, busy: Claude 有沒有在忙, party }
+    now = time; jobs = S.jobs; if (mode === 'work' && SCENES.work.end && now > SCENES.work.end) { SCENES.work.end = 0; set('auto'); }
     if (S.party) { cat.goal = ''; } SCENES[mode](); bossLife();
     for (const k in A) { const a = A[k], c = a.c; if (k === 'dou' && S.busy) { a.dx = null; a.path = []; c.items.cup.visible = false; continue; } if (k === 'boss' && !bossIn) continue;
-      const on = k === focusK; if (on) go(a, home[k][0], home[k][1], [home[k][0] * .97, 9], S.act, true); walk(a, dt); let pose = a.moving ? (a.fast ? 'walk' : 'stroll') : a.pose;
-      if (S.party && k !== 'boss' && !a.moving) pose = 'cheer'; if (!a.moving && a.look) turn(c.root, on || pose === 'type' || pose === 'read' ? (home[k] ? home[k][2] : 0) : Math.atan2(a.look[0] - c.root.position.x, a.look[1] - c.root.position.z), 1 - Math.exp(-8 * dt));
+      const on = F(k); if (on) go(a, home[k][0], home[k][1], [home[k][0] * .97, 9], jobs[k].act, true); walk(a, dt); let pose = a.moving ? (a.fast ? 'walk' : 'stroll') : a.pose;
+      if (S.party && k !== 'boss' && !on && !a.moving) pose = 'cheer'; if (!a.moving && a.look) turn(c.root, on || pose === 'type' || pose === 'read' ? (home[k] ? home[k][2] : 0) : Math.atan2(a.look[0] - c.root.position.x, a.look[1] - c.root.position.z), 1 - Math.exp(-8 * dt));
       const y = pose === 'sleep' ? .38 : pose === 'sit' ? (k === 'dou' ? .38 : -.12) : 0; c.root.position.y += (y - c.root.position.y) * (1 - Math.exp(-8 * dt)); animate(c, pose, dt, X.calm); a.shown = pose; c.items.cup.visible = pose === 'drink'; }
     const lu = A.lu; cast.lu.items.book.visible = lu.shown === 'read'; cast.lu.items.glass.visible = lu.shown === 'search'; if (!S.busy) cast.dou.items.folder.visible = A.dou.shown === 'hold';
     if (cartGo) { const [x, z] = cartGo === 'out' ? DOOR : cartGo, p = cart.position, d = Math.hypot(x - p.x, z - p.z), v = 1.6 * dt; if (d <= v) { if (cartGo === 'out') cart.visible = false; cartGo = null; } else { p.x += (x - p.x) / d * v; p.z += (z - p.z) / d * v; turn(cart, Math.atan2(x - p.x, z - p.z), 1 - Math.exp(-5 * dt)); waiter.legs.forEach((l, i) => l.rotation.x = Math.sin(now * 10 + i * Math.PI) * .7); } }

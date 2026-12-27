@@ -274,8 +274,9 @@ const JOKES = [
   '機器人最喜歡的音樂是什麼？重金屬 🤘',
   '世界上有 10 種人：懂二進位的，和不懂的。',
 ];
+const workingNow = () => readSessions().filter(s => !s.ended && s.phase !== 'idle' && s.phase !== 'done');
 function offlineReply(text) {
-  const s = readSessions()[0];
+  const s = readSessions()[0], jobs = workingNow();
   const u = readUsage();
   const t = String(text);
   if (/用量|額度|limit|重置/i.test(t)) {
@@ -283,6 +284,7 @@ function offlineReply(text) {
     const r = u.fiveHour.resetsAt ? new Date(u.fiveHour.resetsAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
     return '5 小時額度用了 ' + Math.round(u.fiveHour.pct) + '%' + (r ? '，' + r + ' 重置' : '') + '。' + (u.fiveHour.pct > 80 ? '省著點用喔！' : '還很夠，放心丟任務 💪');
   }
+  if (/忙|在做|進度|狀態/.test(t) && jobs.length > 1) return '現在有 ' + jobs.length + ' 個任務：' + jobs.slice(0, 5).map(x => '「' + String(x.task || x.project).slice(0, 16) + '」' + x.action).join('；') + '。';
   if (/忙|在做|進度|狀態/.test(t)) return s ? '我正在「' + s.action + '」！' + (s.plan && s.plan.length ? '目前 ' + s.plan.filter(p => p.status === 'completed').length + '/' + s.plan.length + ' 步。' : '') : '我現在很閒，丟個任務給我吧！';
   if (/笑話|好笑|joke/i.test(t)) return JOKES[Math.floor(Math.random() * JOKES.length)];
   if (/累|煩|難過|加油|鼓勵/.test(t)) return '你已經做得很好了！休息一下喝口水，剩下的交給我';
@@ -305,10 +307,10 @@ async function chat(body) {
   if (!msgs.length || msgs[msgs.length - 1].role !== 'user') throw new Error('bad request');
   const last = msgs[msgs.length - 1].parts[0].text;
   if (!geminiKey()) return { reply: offlineReply(last), mode: 'offline' };
-  const s = readSessions()[0];
+  const jobs = workingNow();
   const u = readUsage();
   const ctx = [
-    s ? '目前 Claude 的工作狀態：' + s.action + '。' : '目前 Claude 沒有在工作。',
+    jobs.length ? '目前 Claude 有 ' + jobs.length + ' 個任務在做：' + jobs.slice(0, 5).map(x => String(x.task || x.project).slice(0, 40) + '（' + x.action + '）').join('；') + '。' : '目前 Claude 沒有在工作。',
     u && u.fiveHour ? 'Claude 5 小時用量 ' + Math.round(u.fiveHour.pct) + '%。' : '',
     '現在時間：' + new Date().toLocaleString('zh-TW', { hour12: false }) + '。',
     weatherText() ? '天氣：' + weatherText() + '。' : '',

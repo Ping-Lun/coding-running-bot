@@ -40,12 +40,7 @@ button{cursor:pointer}
 .brand{font-weight:900;padding:0 16px;gap:10px;font-size:16px;white-space:nowrap}
 .brand i{width:11px;height:11px;border-radius:50%;background:#6fae4a}
 .brand i.off{background:#d9483b}
-.tabs{display:flex;gap:8px;overflow-x:auto;flex:1;min-width:0;padding-bottom:6px;scrollbar-width:none}
-.tab{border:0;background:var(--cream);border-radius:14px;min-height:46px;padding:0 14px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;white-space:nowrap;box-shadow:var(--shadow);color:var(--muted)}
-.tab.on{background:#fff;color:var(--ink);box-shadow:0 3px 0 var(--accent),0 10px 24px #5a3d2b2e}
-.tab b{width:9px;height:9px;border-radius:50%}
-.tab-x{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;margin-right:-6px;color:var(--faint)}
-.tab-x:hover{background:#d9483b22;color:#b3352a}
+.gap{flex:1}
 .info{padding:0 4px}
 .info>div{padding:5px 14px;line-height:1.25;white-space:nowrap;border-left:1px solid var(--line)}
 .info>div:first-child{border:0}
@@ -102,6 +97,23 @@ button{cursor:pointer}
 .folded .unfold{display:block}
 .folded .steps{right:140px}
 .task{font-size:15px;line-height:1.55;word-break:break-word;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.job1+.job1{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.job-h{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800;margin-bottom:4px}
+.job-h i{width:10px;height:10px;border-radius:50%;flex:none}
+.job-h span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.multi .task{-webkit-line-clamp:2}
+.job1 .prog{margin-top:10px}
+.job1 .now1{font-size:13px;color:var(--muted);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job1 details{margin-top:6px}
+.job1 details summary{font-size:12.5px;font-weight:700;color:var(--muted)}
+.job1 ol{margin:6px 0 0;padding-left:22px;font-size:13px;line-height:1.6}
+.job1 ol .completed{color:var(--faint)}
+.job1 ol .in_progress{font-weight:800}
+.steps li.ticket{flex-basis:206px}
+.steps li.ticket .st{background:var(--c);color:#fff}
+.steps li.ticket .gauge i{background:var(--c)!important}
+.steps li.ticket.lead{background:#fff;box-shadow:0 0 0 3px var(--c),var(--shadow)}
+.steps li.ticket.over{background:#f3ecd9;color:var(--muted)}
 .intro{color:var(--muted);font-size:13px;margin-top:6px;line-height:1.5}
 .prog{display:flex;justify-content:space-between;font-size:14px;font-weight:700}
 .bar{height:12px;border-radius:99px;background:#eadfca;overflow:hidden;margin:6px 0}
@@ -274,7 +286,7 @@ details summary{cursor:pointer;font-weight:900;font-size:15px}
 
 <header class="hud top">
   <div class="pill brand"><i id="conn"></i>Agent Studio</div>
-  <nav class="tabs" id="tabs" aria-label="工作階段"></nav>
+  <div class="gap"></div>
   <div class="pill info">
     <div><small id="date"></small><b id="clock">--:--</b></div>
     <div class="opt"><small id="wxCity">天氣</small><b id="wxNow">–</b></div>
@@ -304,10 +316,7 @@ details summary{cursor:pointer;font-weight:900;font-size:15px}
     <button class="fold" id="fold" title="收起面板" aria-label="收起面板">✕</button>
   </div>
   <section class="pane on" id="p-task">
-    <div><h3>目前任務</h3>
-      <div class="task" id="task">還沒有任務。在 Claude Code 丟一個任務給我，辦公室就會動起來。</div><div class="intro" id="intro"></div></div>
-    <div><div class="prog"><span id="progText">還沒有拆步驟</span><span id="progPct"></span></div><div class="bar"><i id="progBar"></i></div>
-      <p class="eta" id="eta"></p><p class="count">用過 <b id="sTools">0</b> 次工具，改過 <b id="sFiles">0</b> 個檔案</p></div>
+    <div><h3>目前任務 <span class="more" id="taskCount"></span></h3><div id="tasks"></div></div>
     <div><h3>Claude 用量 <span class="more" id="usageAge"></span></h3>
       <div class="usage">
         <div class="ring"><svg viewBox="0 0 60 60"><circle class="track" cx="30" cy="30" r="25"/><circle class="val" id="r5" cx="30" cy="30" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><div><b id="u5">–</b><span>5 小時額度</span></div></div>
@@ -371,7 +380,7 @@ const PHASES = {
   working:{name:'工作中',color:'#5d6f80'}, task:{name:'新任務',color:'#7d6b5a'},
 };
 const $ = id => document.getElementById(id);
-let state = {sessions:[], now:Date.now()}, chosen = null, offset = 0, lastLogKey = '', planKey = '';
+let state = {sessions:[], now:Date.now()}, offset = 0, lastLogKey = '', planKey = '';
 
 // ===== 3D 辦公室（顯示卡不支援時，其他資訊照樣能看）=====
 let office = null, STAFF = null, life = null;
@@ -384,63 +393,77 @@ const fmt = ms => { ms = Math.max(0, ms); const s = Math.floor(ms/1000), h = Mat
   return (h ? h + ':' : '') + String(m).padStart(2,'0') + ':' + String(x).padStart(2,'0'); };
 const ago = t => { const s = Math.round((Date.now() + offset - t)/1000); return s < 60 ? s + ' 秒前' : s < 3600 ? Math.floor(s/60) + ' 分前' : Math.floor(s/3600) + ' 小時前'; };
 
-function current(){ return state.sessions.find(s => s.id === chosen) || state.sessions[0]; }
-
-function renderTabs(){
-  const tabs = $('tabs'); tabs.textContent = '';
-  if (state.sessions.length < 2) return;
-  state.sessions.slice(0, 6).forEach(s => {
-    const b = document.createElement('button'); b.className = 'tab' + (s === current() ? ' on' : '');
-    const d = document.createElement('b'); d.style.background = (PHASES[s.phase]||PHASES.working).color;
-    b.append(d, document.createTextNode(s.project || '工作階段'));
-    const x = document.createElement('span'); x.className = 'tab-x'; x.textContent = '✕';
-    x.title = '關閉這個分頁'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', '關閉 ' + (s.project || '工作階段'));
-    x.onclick = e => { e.stopPropagation(); closeSession(s.id); };
-    b.append(x);
-    b.onclick = () => { chosen = s.id; lastLogKey = ''; render(); };
-    tabs.append(b);
-  });
+// 所有對話的任務都放進同一間辦公室。已經結束、又沒在動的對話不佔位子
+const COLORS = ['#22855b','#2f74c8','#c2571a','#9445c2','#c03d80','#0f7f92'], colorOf = new Map();
+function active(){
+  const all = state.sessions.filter(s => !s.ended && s.phase !== 'idle');
+  return (all.length ? all : state.sessions.slice(0, 1)).slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0));
 }
+// 一個任務時用動作的顏色；好幾個時每個任務固定一種顏色，工單、名牌、光環才對得起來
+function taskColor(s, many){
+  if (!many) return (PHASES[s.phase] || PHASES.working).color;
+  if (!colorOf.has(s.id)) { const used = new Set([...colorOf].filter(([id]) => state.sessions.some(x => x.id === id)).map(x => x[1])); colorOf.set(s.id, COLORS.find(c => !used.has(c)) || COLORS[colorOf.size % COLORS.length]); }
+  return colorOf.get(s.id);
+}
+const title = s => String(s.task || s.project || '任務').replace(/\s+/g, ' ').trim();
+let leadId = null;
+function current(){ const l = active(); return l.find(s => s.id === leadId) || l[0]; }
+const whoOf = s => { const k = office && office.seatOf(s.id); return k ? STAFF[k].name : ''; };
 
 async function closeSession(id){
   state.sessions = state.sessions.filter(s => s.id !== id);
-  if (chosen === id) { chosen = null; lastLogKey = ''; }
   render();
   try { await fetch('/api/session/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id})}); } catch {}
 }
 
-function render(){
-  renderTabs();
-  const s = current(), phase = s ? s.phase : 'idle', P = PHASES[phase] || PHASES.working;
-  document.documentElement.style.setProperty('--accent', P.color);
-  $('badge').textContent = P.name; $('action').textContent = s ? s.action : '等你丟任務過來'; $('action').title = $('action').textContent;
-  office && office.setState(s || null, P.color);
-  document.title = (s && phase !== 'idle' ? P.name + ' · ' : '') + 'AI 辦公室';
-  $('task').textContent = (s && s.task) || '還沒有任務。在 Claude Code 丟一個任務給我，辦公室就會動起來。';
-  $('intro').textContent = (s && s.intro) || '';
-  $('sTools').textContent = (s && s.tools) || 0; $('sFiles').textContent = ((s && s.files) || []).length;
+const blocks = new Map();
+function taskBlock(s){
+  const b = el('div', 'job1'), r = {b, dot: el('i'), who: el('span'), task: el('div', 'task'), intro: el('div', 'intro'), now: el('div', 'now1'), text: el('span'), pct: el('span'), bar: el('i'), eta: el('p', 'eta'), count: el('p', 'count'), det: el('details'), ol: el('ol'), key: ''};
+  const h = el('div', 'job-h'), x = el('button', 'x', '✕'), p = el('div', 'prog'), g = el('div', 'bar'); x.title = '從辦公室移除這個任務'; x.setAttribute('aria-label', '移除任務'); x.onclick = () => closeSession(s.id);
+  h.append(r.dot, r.who, x); p.append(r.text, r.pct); g.append(r.bar); r.det.append(el('summary', '', '看步驟'), r.ol); b.append(h, r.task, r.intro, r.now, p, g, r.eta, r.count, r.det); return r;
+}
+function drawTasks(list, many){
+  const box = $('tasks'); box.className = many ? 'multi' : ''; $('taskCount').textContent = many ? list.length + ' 個' : '';
+  for (const [id, r] of blocks) if (!list.some(s => s.id === id)) { r.b.remove(); blocks.delete(id); }
+  if (!list.length) { if (!box.firstChild) box.append(el('div', 'task', '還沒有任務。在 Claude Code 丟一個任務給我，辦公室就會動起來。')); return; }
+  if (!blocks.size) box.textContent = '';
+  list.forEach(s => { let r = blocks.get(s.id); if (!r) { r = taskBlock(s); blocks.set(s.id, r); box.append(r.b); }
+    const P = PHASES[s.phase] || PHASES.working, plan = s.plan || [], done = plan.filter(p => p.status === 'completed').length, c = taskColor(s, many), pct = plan.length ? Math.round(done / plan.length * 100) : s.phase === 'done' ? 100 : 0;
+    r.dot.style.background = r.bar.style.background = c; r.who.textContent = [whoOf(s), P.name, s.project].filter(Boolean).join('・'); r.task.textContent = s.task || '還沒有任務內容'; r.task.title = many ? s.task || '' : ''; r.intro.textContent = many ? '' : s.intro || ''; r.now.textContent = many ? s.action || '' : ''; r.now.hidden = !many;
+    r.text.textContent = !plan.length ? '還沒有拆步驟' : done === plan.length ? '全部完成' : '第 ' + (done + 1) + ' 步，共 ' + plan.length + ' 步'; r.pct.textContent = plan.length ? pct + '%' : ''; r.bar.style.width = pct + '%';
+    r.count.textContent = '用過 ' + (s.tools || 0) + ' 次工具，改過 ' + (s.files || []).length + ' 個檔案'; r.det.hidden = !many || !plan.length;
+    const k = JSON.stringify(plan.map(p => [p.content, p.status])); if (k !== r.key) { r.key = k; r.ol.replaceChildren(...plan.map(p => el('li', p.status, p.content + (p.status === 'completed' ? '（完成）' : p.status === 'in_progress' ? '（進行中）' : '')))); } });
+}
 
-  const plan = (s && s.plan) || [], done = plan.filter(p => p.status === 'completed').length;
-  $('progText').textContent = !plan.length ? '還沒有拆步驟' : done === plan.length ? '全部完成' : '第 ' + (done + 1) + ' 步，共 ' + plan.length + ' 步';
-  const pct = plan.length ? Math.round(done / plan.length * 100) : (phase === 'done' ? 100 : 0);
-  $('progPct').textContent = plan.length ? pct + '%' : ''; $('progBar').style.width = pct + '%';
-  if (!plan.length) $('eta').textContent = '';
-  // 工單只在內容真的變了才重畫，不然每 0.7 秒會閃一次
-  const pk = JSON.stringify([s && s.id, plan.map(p => p.content)]);
-  const ul = $('steps');
+function render(){
+  const list = active(), many = list.length > 1;
+  if (office) { office.setState(list.map(s => ({s, color: taskColor(s, many)}))); leadId = office.leadId(); }
+  const s = current(), phase = s ? s.phase : 'idle', P = PHASES[phase] || PHASES.working, on = list.filter(x => x.phase !== 'done' && x.phase !== 'idle').length;
+  document.documentElement.style.setProperty('--accent', s ? taskColor(s, many) : P.color);
+  $('badge').textContent = on > 1 ? on + ' 件進行中' : P.name; $('action').textContent = s ? (many && whoOf(s) ? whoOf(s) + '：' : '') + s.action : '等你丟任務過來'; $('action').title = $('action').textContent;
+  document.title = (on > 1 ? on + ' 件進行中 · ' : s && phase !== 'idle' ? P.name + ' · ' : '') + 'AI 辦公室';
+  drawTasks(list, many);
+
+  // 工單只在內容真的變了才重畫，不然每 0.7 秒會閃一次。一個任務時一步一張，好幾個任務時一個任務一張
+  const plan = (!many && s && s.plan) || [], ul = $('steps'), pk = JSON.stringify(many ? ['many', list.map(x => x.id)] : [s && s.id, plan.map(p => p.content)]);
+  const ticket = (i, name, text) => { const li = el('li'); li.style.animationDelay = i * .05 + 's'; const hd = el('div', 'hd'); hd.append(el('span', 'no', name), el('span', 'st')); const t = el('div', 'txt', text); t.title = text; const g = el('div', 'gauge'); g.append(el('i')); li.append(hd, t, g, el('time')); return li; };
   if (pk !== planKey) { planKey = pk; ul.textContent = '';
-    if (!plan.length) ul.append(el('li', 'empty', '拆好的步驟會變成工單掛在這裡'));
-    plan.forEach((p, i) => { const li = el('li'); li.style.animationDelay = i * .05 + 's'; const hd = el('div', 'hd'); hd.append(el('span', '', '#' + String(i + 1).padStart(2, '0')), el('span', 'st'));
-      const t = el('div', 'txt', p.content); t.title = p.content; const g = el('div', 'gauge'); g.append(el('i')); li.append(hd, t, g, el('time')); ul.append(li); }); }
-  plan.forEach((p, i) => { const li = ul.children[i]; if (li.className === p.status) return; li.className = p.status;
+    if (many) list.forEach((x, i) => ul.append(ticket(i, '', title(x))));
+    else if (!plan.length) ul.append(el('li', 'empty', '拆好的步驟會變成工單掛在這裡'));
+    else plan.forEach((p, i) => ul.append(ticket(i, '#' + String(i + 1).padStart(2, '0'), p.content))); }
+  if (many) list.forEach((x, i) => { const li = ul.children[i], pl = x.plan || [], dn = pl.filter(p => p.status === 'completed').length, fin = x.phase === 'done';
+    li.className = 'ticket' + (fin ? ' over' : x.id === leadId ? ' lead' : ''); li.style.setProperty('--c', taskColor(x, true)); li.querySelector('.no').textContent = whoOf(x) || (fin ? '收工' : '排隊中'); li.querySelector('.st').textContent = (PHASES[x.phase] || PHASES.working).name;
+    const t = li.querySelector('.txt'); if (t.textContent !== title(x)) t.textContent = t.title = title(x); li.querySelector('.gauge i').style.width = (fin ? 100 : pl.length ? dn / pl.length * 100 : 0) + '%'; });
+  else plan.forEach((p, i) => { const li = ul.children[i]; if (li.className === p.status) return; li.className = p.status;
     li.querySelector('.st').textContent = {completed:'完成', in_progress:'進行中'}[p.status] || '排隊中';
     if (p.status === 'in_progress') ul.scrollTo({left: li.offsetLeft - 190, behavior: 'smooth'}); });
 
-  const logs = ((s && s.log) || []).slice().reverse(), key = (s && s.id) + ':' + logs.length + ':' + (logs[0] && logs[0].t);
+  // 動作紀錄：全部任務依時間排在一起
+  const logs = list.flatMap(x => (x.log || []).map(e => ({...e, s: x}))).sort((a, b) => b.t - a.t).slice(0, 40), key = many + ':' + list.map(x => x.id) + ':' + logs.length + ':' + (logs[0] && logs[0].t);
   if (key !== lastLogKey) { lastLogKey = key; const L = $('log'); L.textContent = '';
     if (!logs.length) L.append(el('div', 'empty', '還沒有動作'));
-    logs.forEach(e => { const li = el('li'), b = el('b'); b.style.background = (PHASES[e.phase]||PHASES.working).color;
-      const sp = el('span', '', e.text); sp.title = e.text; const tm = el('time', '', ago(e.t)); tm.dataset.t = e.t; li.append(b, sp, tm); L.append(li); }); }
+    logs.forEach(e => { const li = el('li'), b = el('b'); b.style.background = many ? taskColor(e.s, true) : (PHASES[e.phase]||PHASES.working).color;
+      const sp = el('span', '', e.text); sp.title = e.text + (many ? '（' + title(e.s) + '）' : ''); const tm = el('time', '', ago(e.t)); tm.dataset.t = e.t; li.append(b, sp, tm); L.append(li); }); }
   if (!s) $('timer').textContent = '';
   tick();
 }
@@ -448,30 +471,33 @@ function render(){
 // 「約 2 分」這種粗略寫法，給預估用；dur 是實際時間
 const dur = ms => { const x = Math.round(ms/1000); return x < 60 ? x + ' 秒' : x < 3600 ? Math.floor(x/60) + ' 分' + (x%60 ? ' ' + x%60 + ' 秒' : '') : Math.floor(x/3600) + ' 小時 ' + Math.floor(x%3600/60) + ' 分'; };
 const about = ms => { const x = ms/1000; return '約 ' + (x < 55 ? Math.max(5, Math.round(x/5)*5) + ' 秒' : x < 3600 ? Math.max(1, Math.round(x/60)) + ' 分' : (x/3600).toFixed(1) + ' 小時'); };
-function drawStepTimes(s, now){
-  const plan = s.plan || [], els = document.querySelectorAll('#steps li time');
+function restOf(s, now){   // 這個任務預估還要多久
   let rest = 0, known = false;
-  plan.forEach((p, i) => {
+  for (const p of s.plan || []) if (p.status !== 'completed' && p.est) { known = true; rest += Math.max(0, p.est - (p.ms || 0) - (p.runAt ? Math.max(0, now - p.runAt) : 0)); }
+  return !known ? '' : rest >= 1000 ? '預估還要' + about(rest) : '比預估的久一點';
+}
+function drawStepTimes(s, now){
+  const els = document.querySelectorAll('#steps li time');
+  (s.plan || []).forEach((p, i) => {
     const spent = (p.ms || 0) + (p.runAt ? Math.max(0, now - p.runAt) : 0), el = els[i]; if (!el) return;
     if (p.status === 'completed') { el.parentNode.querySelector('.gauge i').style.width = ''; el.textContent = spent >= 1000 ? dur(spent) : ''; el.title = '實際花的時間'; return; }
-    if (p.est) { known = true; rest += Math.max(0, p.est - spent); }
     if (p.status === 'in_progress') { el.parentNode.querySelector('.gauge i').style.width = (p.est ? Math.min(95, spent / p.est * 100) : 50) + '%'; el.textContent = dur(spent) + (p.est ? ' / ' + about(p.est) : ''); el.title = '已經花的時間 / 預估時間'; }
     else { el.textContent = p.est ? about(p.est) : ''; el.title = '用過往同類步驟估的時間'; }
   });
-  $('eta').textContent = !known ? '' : rest >= 1000 ? '預估還要' + about(rest) : '比預估的久一點';
 }
 
+const spentOf = (s, now) => fmt((s.phase === 'done' || s.phase === 'idle' ? s.updatedAt : now) - (s.taskStartedAt || s.startedAt));
 function tick(){
-  const s = current(); const now = Date.now() + offset;
+  const list = active(), many = list.length > 1, s = current(), now = Date.now() + offset;
   document.querySelectorAll('#log time').forEach(t => t.textContent = ago(+t.dataset.t));
   if (!s) return;
-  const end = (s.phase === 'done' || s.phase === 'idle') ? s.updatedAt : now;
-  $('timer').textContent = fmt(end - (s.taskStartedAt || s.startedAt));
-  drawStepTimes(s, now);
-  const quiet = now - s.updatedAt;
-  const st = $('stale');
-  if (!['done','idle','waiting'].includes(s.phase) && quiet > 3 * 60 * 1000) {
-    st.firstChild.textContent = '已經 ' + Math.floor(quiet/60000) + ' 分鐘沒有新動作：可能在跑長指令、想很久，或在等額度恢復';
+  $('timer').textContent = many ? '' : spentOf(s, now);
+  list.forEach(x => { const r = blocks.get(x.id); if (r) r.eta.textContent = restOf(x, now); });
+  if (many) document.querySelectorAll('#steps li.ticket time').forEach((t, i) => { const x = list[i]; if (!x) return; const pl = x.plan || []; t.textContent = (pl.length ? pl.filter(p => p.status === 'completed').length + '/' + pl.length + ' 步・' : '') + spentOf(x, now); });
+  else drawStepTimes(s, now);
+  const slow = list.filter(x => !['done','idle','waiting'].includes(x.phase) && now - x.updatedAt > 3 * 60 * 1000).sort((a, b) => a.updatedAt - b.updatedAt)[0], st = $('stale');
+  if (slow) {
+    st.firstChild.textContent = (many ? '「' + title(slow).slice(0, 14) + '」' : '') + '已經 ' + Math.floor((now - slow.updatedAt)/60000) + ' 分鐘沒有新動作：可能在跑長指令、想很久，或在等額度恢復';
     st.classList.add('show');
   } else st.classList.remove('show');
 }
@@ -641,21 +667,23 @@ const TALK = {
   lin: {on:['指令跑跑跑！','祈禱這次測試會過'], any:['機房一切正常','我的鱗片會防靜電喔']},
   lan: {on:['我去外面查一下！','包裹準備起飛'], any:['今天風很順','有東西要送就找我']},
 };
-const DUTY = {hu:['editing'], lu:['reading','searching'], lin:['running'], lan:['web','publishing']};
 const say = (text, ms) => office && office.say(text, ms);
 const poke = () => office && office.poke();
-function pokeTalk(k, phase){
+function pokeTalk(k, job){
   if (k === 'calendar') return life && life.openCal();
   if (k === 'water') { life && life.water(); return office.say('喝水打卡 +1', 2500, 'lu'); }
   if (k === 'cat') return office.tell('cat', ['喵～','呼嚕呼嚕','（蹭）','喵？罐頭？'][Math.floor(Math.random() * 4)], 2500);
-  if (k === 'boss') return office.tell('boss', ['點地板我就走過去','大家辛苦了'][Math.floor(Math.random() * 2)], 2500); const t = TALK[k], list = k === 'dou' ? (t[phase] || t.any) : DUTY[k].includes(phase) ? t.on : phase === 'done' ? ['下班前完成，耶！'] : t.any;
+  if (k === 'boss') return office.tell('boss', ['點地板我就走過去','大家辛苦了'][Math.floor(Math.random() * 2)], 2500);
+  const t = TALK[k], phase = job ? job.s.phase : 'idle';
+  if (job && phase !== 'done' && state.sessions.length > 1) return office.say('我在做「' + title(job.s).slice(0, 24) + '」：' + job.s.action, 5000, k);
+  const list = k === 'dou' ? (t[phase] || t.any) : job ? t.on : t.any;
   office.say(list[Math.floor(Math.random() * list.length)], 3500, k); }
 
 // ===== 員工介紹 =====
 let photos = null;
 if (!office) $('openStaff').hidden = true;
 $('openStaff').onclick = () => { photos = photos || office.portraits(); const ul = $('staffList'), busy = office.active(); ul.textContent = '';
-  for (const k in STAFF) { const p = STAFF[k], li = el('li', k === busy ? 'on' : ''), img = el('img'), d = el('div'), h = el('div'); img.src = photos[k]; img.alt = p.name + '的大頭照';
+  for (const k in STAFF) { const p = STAFF[k], li = el('li', busy.includes(k) ? 'on' : ''), img = el('img'), d = el('div'), h = el('div'); img.src = photos[k]; img.alt = p.name + '的大頭照';
     h.append(el('b', '', p.name), el('small', '', p.kind)); d.append(h, el('div', 'job', p.job), el('p', '', p.desc)); li.append(img, d); ul.append(li); }
   $('staff').showModal(); };
 $('closeStaff').onclick = () => $('staff').close();
@@ -676,8 +704,14 @@ setInterval(tick, 1000);
 const Q = new URLSearchParams(location.search);
 const { startLife } = await import('/life-ui.js');
 life = startLife(office, p => { document.body.classList.remove('folded'); document.querySelector('.seg [data-p=' + p + ']').click(); }); pollNews();
-if (Q.has('demo')) demo(Q.get('demo')); else { poll(); setInterval(poll, 700); }
+if (Q.get('demo') === 'multi') demoMany(); else if (Q.has('demo')) demo(Q.get('demo')); else { poll(); setInterval(poll, 700); }
 
+// ?demo=multi：同時三個任務
+function demoMany(){
+  const t0 = Date.now(), mk = (id, task, phase, action, n, d) => ({id, project: id, task, phase, action, tools: 6, files: [], startedAt: t0 + n, taskStartedAt: t0, updatedAt: Date.now(), log: [{t: t0 + n * 900, phase, text: action}], plan: ['看程式','修改','測試','發布'].slice(0, n + 1).map((c, i) => ({content: c, status: i < d ? 'completed' : i === d ? 'in_progress' : 'pending'}))});
+  const go = () => { state = {now: Date.now(), sessions: [mk('shop', '修好購物車金額算錯的問題', 'editing', '修改 cart.ts', 3, 1), mk('blog', '幫部落格加上深色模式', 'editing', '修改 theme.css', 2, 1), mk('paper', '整理論文參考文獻格式', 'reading', '閱讀 refs.bib', 1, 0)]}; if (Q.get('n') === '4') state.sessions.push(mk('api', '確認要不要刪掉舊的 API', 'waiting', '在等你回答問題', 2, 1)); offset = 0; render(); };
+  go(); setInterval(go, 700);
+}
 // ?demo：不接 Claude，自己輪播所有動作；?demo=running 只看一種
 function demo(only){
   const steps = [['thinking','讀懂你的需求、想做法'],['planning','整理任務清單'],['searching','搜尋 login'],['reading','閱讀 routes.ts'],

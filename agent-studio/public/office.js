@@ -1,5 +1,5 @@
 // 3D AI 辦公室：場景、角色、動畫。所有模型都是用程式捏出來的，沒有外部模型檔。
-// 用法：const office = createOffice(stageEl, { onPoke }); office.setState(session); office.setQuota(剩餘%); office.setWeather('短暫雨')
+// 用法：const office = createOffice(stageEl, { onPoke }); office.setState([{ s: session, color }]); office.setQuota(剩餘%); office.setWeather('短暫雨')
 import * as T from './vendor/three.min.js';
 import { createCrew } from './crew.js';
 
@@ -432,11 +432,18 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
   const tell = (k, t, ms = 4000) => { const b = bubbles[k]; b.el.textContent = t; b.el.classList.add('show'); b.until = Math.max(prev, performance.now()) + ms; };
 
   // --- 會動的東西 ---
-  const ring = put(scene, new T.RingGeometry(.92, 1.1, 48), new T.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .85 }), [0, .075, 0], { r: [-Math.PI / 2, 0, 0], cast: false, receive: false });
+  const rings = {}; for (const k of ['dou', ...Object.keys(home)]) rings[k] = put(scene, new T.RingGeometry(.92, 1.1, 48), new T.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .85 }), [0, .075, 0], { r: [-Math.PI / 2, 0, 0], cast: false, receive: false });
   // 白板：真的任務步驟
   const clip = (g, s, w) => { s = String(s || ''); if (g.measureText(s).width <= w) return s; while (s && g.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; };
-  const board = canvasTex(1024, 540, (g, w, h, s) => {
-    g.fillStyle = '#fffdf6'; g.fillRect(0, 0, w, h); const plan = (s && s.plan) || [], done = plan.filter(p => p.status === 'completed').length;
+  const board = canvasTex(1024, 540, (g, w, h, all = []) => {
+    g.fillStyle = '#fffdf6'; g.fillRect(0, 0, w, h);
+    if (all.length > 1) {   // 好幾個任務：一行一個，附進度條
+      g.fillStyle = '#5a3d2b'; g.font = '800 50px ' + FONT; g.fillText('任務進度', 44, 76); g.textAlign = 'right'; g.fillText(all.length + ' 個任務', w - 44, 76); g.textAlign = 'left';
+      all.slice(0, 5).forEach((x, i) => { const y = 150 + i * 80, pl = x.s.plan || [], dn = pl.filter(p => p.status === 'completed').length, f = x.ph === 'done' ? 1 : pl.length ? dn / pl.length : 0; g.fillStyle = x.color; g.beginPath(); g.arc(62, y - 13, 14, 0, TAU); g.fill();
+        g.fillStyle = x.ph === 'done' ? '#a39480' : '#4b3426'; g.font = '700 36px ' + FONT; g.fillText(clip(g, nameOf(x.s), w - 330), 94, y); g.textAlign = 'right'; g.fillText(x.ph === 'done' ? '完成' : pl.length ? dn + ' / ' + pl.length : '', w - 44, y); g.textAlign = 'left';
+        g.fillStyle = '#eadfc6'; g.beginPath(); g.roundRect(94, y + 14, w - 138, 14, 7); g.fill(); if (f) { g.fillStyle = x.color; g.beginPath(); g.roundRect(94, y + 14, (w - 138) * f, 14, 7); g.fill(); } });
+      return; }
+    const s = all[0] && all[0].s, plan = (s && s.plan) || [], done = plan.filter(p => p.status === 'completed').length;
     g.fillStyle = '#5a3d2b'; g.font = '800 50px ' + FONT; g.fillText('任務進度', 44, 76); g.textAlign = 'right'; g.fillText(plan.length ? done + ' / ' + plan.length : '', w - 44, 76); g.textAlign = 'left';
     g.fillStyle = '#eadfc6'; g.beginPath(); g.roundRect(44, 98, w - 88, 20, 10); g.fill(); if (done) { g.fillStyle = '#7ea35c'; g.beginPath(); g.roundRect(44, 98, (w - 88) * done / plan.length, 20, 10); g.fill(); }
     if (!plan.length) { g.fillStyle = '#a08a72'; g.font = '600 42px ' + FONT; g.fillText(s && s.task ? clip(g, s.task.replace(/\s+/g, ' '), w - 100) : '等你丟任務過來', 48, 220); return; }
@@ -448,7 +455,7 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
       g.fillStyle = ok ? '#a39480' : '#4b3426'; g.font = (on ? '800' : '600') + ' 38px ' + FONT; g.fillText(clip(g, (start + i + 1) + '. ' + p.content, w - 170), 116, y + 6); });
   });
   put(scene, new T.PlaneGeometry(4.05, 2.1), new T.MeshStandardMaterial({ map: board.tex, roughness: .5 }), [0, 2.45, -5.845], { cast: false });
-  document.fonts?.ready.then(() => board.redraw(session));
+  document.fonts?.ready.then(() => board.redraw(list));
   // 牆上的鐘
   const clock = canvasTex(256, 256, (g, w) => { const d = new Date(); g.fillStyle = '#fffdf6'; g.beginPath(); g.arc(128, 128, 126, 0, TAU); g.fill(); g.strokeStyle = '#5a3d2b'; g.lineCap = 'round';
     for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; g.lineWidth = i % 3 ? 5 : 10; g.beginPath(); g.moveTo(128 + Math.sin(a) * 100, 128 - Math.cos(a) * 100); g.lineTo(128 + Math.sin(a) * 112, 128 - Math.cos(a) * 112); g.stroke(); }
@@ -529,19 +536,33 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
   const ray = new T.Raycaster(), ptr = new T.Vector2(), hits = [...Object.values(cast).map(c => c.hit), ...crew.hits, calMesh, cooler], ground = new T.Plane(new T.Vector3(0, 1, 0), 0), spot = new T.Vector3(); let down = null, hover = null;
   const pick = e => { const r = renderer.domElement.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(ptr, camera); return ray.intersectObjects(hits, false).find(x => x.object.userData.key !== 'boss' || crew.bossIn)?.object.userData.key || null; };
   renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-  renderer.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { const k = pick(e); if (k) { poke(k); onPoke(k, busy() ? phase : 'idle'); } else if (ray.ray.intersectPlane(ground, spot) && Math.abs(spot.x) < 8 && spot.z > -6 && spot.z < 6 && crew.bossTo(spot.x, spot.z)) { mark.position.set(spot.x, .08, spot.z); mark.material.opacity = 1; } } down = null; });
+  renderer.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { const k = pick(e); if (k) { poke(k); onPoke(k, jobs[k] ? jobs[k].x : k === 'dou' && busy() && lead || null); } else if (ray.ray.intersectPlane(ground, spot) && Math.abs(spot.x) < 8 && spot.z > -6 && spot.z < 6 && crew.bossTo(spot.x, spot.z)) { mark.position.set(spot.x, .08, spot.z); mark.material.opacity = 1; } } down = null; });
   renderer.domElement.addEventListener('pointermove', e => { if (down) return; hover = pick(e); renderer.domElement.style.cursor = hover ? 'pointer' : 'grab'; });
   renderer.domElement.addEventListener('dblclick', () => resize(true));
 
   // --- 狀態 ---
-  let session = null, phase = 'idle', color = new T.Color('#7ea35c'), boardKey = '', doneAt = -99, time = 0;
+  // 所有對話的任務都在同一間辦公室：每個任務由一位員工負責，撞到同一位就請有空的人接手；黑糖跟著主要的那一個
+  let list = [], lead = null, phase = 'idle', color = new T.Color('#7ea35c'), boardKey = '', doneAt = -99, time = 0, jobs = {}, first = true; const doneOf = new Map(), seat = new Map();
   const busy = () => phase !== 'idle' && !(phase === 'done' && time - doneAt > 12);   // Claude 收工一陣子後，辦公室回到日常
-  function setState(s, hex) {
-    session = s; const next = s ? (JOBS[s.phase] ? s.phase : 'working') : 'idle'; color.set(hex || '#7ea35c');
-    if (next !== phase) { if (next === 'done') doneAt = time; phase = next; }
-    const k = s ? JSON.stringify([s.id, s.task, (s.plan || []).map(p => [p.content, p.status])]) : ''; if (k !== boardKey) { boardKey = k; board.redraw(s); }
-    const J = JOBS[phase]; emote.textContent = J.emote || ''; emote.dataset.k = J.emote || '';
-    for (const key in cast) cast[key].label.classList.toggle('on', key === (J.who || 'dou') && phase !== 'idle');
+  const has = ph => list.some(x => x.ph === ph), nameOf = s => String(s.task || s.project || '任務').replace(/\s+/g, ' ').trim();
+  function setState(items) {
+    list = items.map(x => ({ ...x, ph: JOBS[x.s.phase] ? x.s.phase : 'working' }));
+    const ids = new Set(list.map(x => x.s.id)); for (const m of [doneOf, seat]) for (const id of m.keys()) if (!ids.has(id)) m.delete(id);
+    for (const x of list) { if (x.ph !== 'done') doneOf.delete(x.s.id); else if (!doneOf.has(x.s.id)) { doneOf.set(x.s.id, first && list.length > 1 ? -99 : time); if (!first || list.length === 1) doneAt = time; } }
+    if (items.length) first = false;
+    const on = list.filter(x => x.ph !== 'idle' && x.ph !== 'done');
+    // 主要任務：等你確認的優先，其次維持原本那個，才不會一直換來換去
+    lead = on.find(x => x.ph === 'waiting') || on.find(x => lead && x.s.id === lead.s.id) || on[0] || list.find(x => x.ph === 'done') || null;
+    phase = lead ? lead.ph : 'idle'; color.set(lead ? lead.color : '#7ea35c');
+    // 分配座位：同一個任務盡量留在同一個人手上
+    const prevSeat = new Map(seat), taken = {}, desks = ['hu', 'lu', 'lin', 'lan']; seat.clear(); jobs = {};
+    const give = (x, k, act) => { taken[k] = 1; seat.set(x.s.id, k); jobs[k] = { act, x }; }, order = [...on].sort((a, b) => (a.s.startedAt || 0) - (b.s.startedAt || 0) || (a.s.id < b.s.id ? -1 : 1)), rest = [];
+    for (const x of order) { const J = JOBS[x.ph]; if (J.who && !taken[J.who]) give(x, J.who, J.act); else if (x === lead && !J.who) seat.set(x.s.id, 'dou'); else rest.push(x); }
+    for (const x of rest) { const old = prevSeat.get(x.s.id), k = desks.includes(old) && !taken[old] ? old : desks.find(d => !taken[d]); if (k) give(x, k, { thinking: 'think', waiting: 'wave', reading: 'read', searching: 'read' }[x.ph] || 'type'); }
+    const key = JSON.stringify(list.map(x => [x.s.id, x.s.task, x.ph, (x.s.plan || []).map(p => [p.content, p.status])])); if (key !== boardKey) { boardKey = key; board.redraw(list); }
+    const many = on.length > 1;
+    for (const k in cast) { const w = jobs[k] ? jobs[k].x : k === 'dou' && lead && !JOBS[phase].who && phase !== 'idle' ? lead : null, L = cast[k].label, n = w && many ? [...nameOf(w.s)] : null, t = n ? n.slice(0, 9).join('') + (n.length > 9 ? '…' : '') : STAFF[k].job;
+      L.classList.toggle('on', !!w); L.style.background = w ? w.color : ''; if (L.lastChild.textContent !== t) L.lastChild.textContent = t; }
   }
   function poke(k = 'dou') { if (cast[k]) cast[k].poke = 1; }
   const say = (text, ms = 7000, who = 'dou') => tell(who, text, ms);
@@ -573,7 +594,7 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     renderer.shadowMap.autoUpdate = !halfShadow; if (halfShadow && frames % 2) renderer.shadowMap.needsUpdate = true;
     frame(now); };
   function frame(now) {
-    const gap = now - prev; if (phase === 'idle' && gap < 30) return;      // 待命時降到約 30fps 省電
+    const gap = now - prev; if (!busy() && gap < 30) return;      // 待命時降到約 30fps 省電
     if (gap <= 0) return; const dt = Math.min(.05, gap / 1000); prev = now; time += dt; frames++;
     const B = busy(), J = JOBS[B ? phase : 'idle'];
     // 黑糖走路（Claude 忙的時候跟著任務走，其他時候照劇情）
@@ -584,20 +605,21 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     p.y = damp(p.y, pose === 'sleep' ? .38 : 0, 8, dt);
     animate(dou, pose, dt, calm); dou.items.folder.visible = !['idle', 'done', 'waiting', 'thinking', 'publishing'].includes(phase); }
     // 其他員工
-    const party = phase === 'done' && time - doneAt < 9;
-    crew.update(dt, time, { focus: B ? J.who || null : null, act: J.act, busy: B, party });
+    const party = time - doneAt < 9 && doneAt >= 0;
+    crew.update(dt, time, { jobs, busy: B, party });
     const lu = cast.lu; lu.items.page.rotation.y = -((time * .7) % 1) * Math.PI;
     if (lu.items.glass.visible) lu.root.position.x = damp(lu.root.position.x, home.lu[0] + Math.sin(time * 1.1) * .8, 5, dt);
     mark.material.opacity = Math.max(0, mark.material.opacity - dt * 1.4); mark.visible = mark.material.opacity > 0;
     // 光環
-    const act = J.who ? cast[J.who].root.position : p; ring.position.x = damp(ring.position.x, act.x, 12, dt); ring.position.z = damp(ring.position.z, act.z, 12, dt); ring.visible = B; ring.scale.setScalar(1 + Math.sin(time * 4) * .05); ring.material.color.lerp(color, .15); accent.color.lerp(color, .15); accent.emissive.copy(accent.color);
+    for (const k in rings) { const m = rings[k], w = jobs[k] ? jobs[k].x : k === 'dou' && B && !J.who ? lead : null, q = cast[k].root.position; m.visible = !!w; if (w) { m.position.set(q.x, .075, q.z); m.scale.setScalar(1 + Math.sin(time * 4) * .05); m.material.color.set(w.color); } }
+    accent.color.lerp(color, .15); accent.emissive.copy(accent.color);
     // 設備
     const fade = (h, on) => { h.m.material.opacity = damp(h.m.material.opacity, on ? 1 : 0, 9, dt); h.m.visible = h.m.material.opacity > .02; if (h.m.visible && time - h.last > .09) { h.last = time; h.redraw(time); } };
-    fade(code, phase === 'editing'); fade(term, phase === 'running');
-    if (frames % (phase === 'running' ? 5 : 40) === 0) { const cc = new T.Color(); for (let i = 0; i < leds.count; i++) leds.setColorAt(i, cc.set(Math.random() < (phase === 'running' ? .65 : .3) ? ['#8fe36b', '#ffc94d', '#6cc7ff'][i % 3] : '#5a6a76')); leds.instanceColor.needsUpdate = true; }
-    if (phase === 'running') crank.rotation.z -= dt * 6; orb.rotation.y += dt * (phase === 'web' ? 4 : .25);
-    const L = phase === 'publishing' ? (time % 2.8) / 2.8 : 0; rocket.position.y = 1.12 + (L > .2 ? Math.pow((L - .2) / .8, 2) * 8 : 0); rocket.position.x = 6.15 + (L && L < .2 ? Math.sin(time * 60) * .015 : 0); flame.visible = L > 0; flame.scale.y = .8 + Math.random() * .5;
-    bots.forEach((b, n) => { const go = phase === 'delegating'; let tx = b.home[0], tz = b.home[1], ty = .22; if (go) { const a = time * .75 + n * 2.1; tx = Math.sin(a) * 2.6; tz = .5 + Math.cos(a) * 2.5; ty = .05; } const q = b.root.position, ex = tx - q.x, ez = tz - q.z, e = Math.hypot(ex, ez), st = Math.min(e, dt * 4.2); if (e > .01) { q.x += ex / e * st; q.z += ez / e * st; } q.y = damp(q.y, e < .4 ? ty : .05, 8, dt);
+    fade(code, has('editing')); fade(term, has('running'));
+    if (frames % (has('running') ? 5 : 40) === 0) { const cc = new T.Color(); for (let i = 0; i < leds.count; i++) leds.setColorAt(i, cc.set(Math.random() < (has('running') ? .65 : .3) ? ['#8fe36b', '#ffc94d', '#6cc7ff'][i % 3] : '#5a6a76')); leds.instanceColor.needsUpdate = true; }
+    if (has('running')) crank.rotation.z -= dt * 6; orb.rotation.y += dt * (has('web') ? 4 : .25);
+    const L = has('publishing') ? (time % 2.8) / 2.8 : 0; rocket.position.y = 1.12 + (L > .2 ? Math.pow((L - .2) / .8, 2) * 8 : 0); rocket.position.x = 6.15 + (L && L < .2 ? Math.sin(time * 60) * .015 : 0); flame.visible = L > 0; flame.scale.y = .8 + Math.random() * .5;
+    bots.forEach((b, n) => { const go = has('delegating'); let tx = b.home[0], tz = b.home[1], ty = .22; if (go) { const a = time * .75 + n * 2.1; tx = Math.sin(a) * 2.6; tz = .5 + Math.cos(a) * 2.5; ty = .05; } const q = b.root.position, ex = tx - q.x, ez = tz - q.z, e = Math.hypot(ex, ez), st = Math.min(e, dt * 4.2); if (e > .01) { q.x += ex / e * st; q.z += ez / e * st; } q.y = damp(q.y, e < .4 ? ty : .05, 8, dt);
       const mv = e > .03; const f = mv ? Math.atan2(ex, ez) : -.9; let r = (f - b.root.rotation.y) % TAU; if (r > Math.PI) r -= TAU; if (r < -Math.PI) r += TAU; b.root.rotation.y += r * (1 - Math.exp(-8 * dt)); b.b.position.y = mv ? Math.abs(Math.sin(time * 11 + n)) * .07 : 0; b.legs.forEach((l, i) => l.rotation.x = mv ? Math.sin(time * 11 + n + i * Math.PI) * .8 : 0); });
     conf.visible = party; if (party) { const q = new T.Object3D(); bits.forEach((b, i) => { b.y -= b.v * dt; if (b.y < 0) b.y += 7; q.position.set(b.x + Math.sin(time * 2 + b.r) * .2, b.y, b.z); q.rotation.set(time * 2 + b.r, time * 3 + b.r, 0); q.updateMatrix(); conf.setMatrixAt(i, q.matrix); }); conf.instanceMatrix.needsUpdate = true; }
     if (quota !== null) { level = damp(level, quota, 2, dt); water.scale.y = Math.max(.01, level / 100 * .84); }
@@ -612,10 +634,10 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     if (quota !== null) place(quotaTag, -2.95, 2.5, -5.4);
   }
   // 把鏡頭拉近的動作交給使用者：滾輪縮放、拖曳轉角度、雙擊復原
-  setState(null); requestAnimationFrame(loop);
+  setState([]); requestAnimationFrame(loop);
 
   return {
-    setState, poke, say, tell, portraits, active: () => !busy() ? null : phase === 'delegating' ? 'bots' : JOBS[phase].who || 'dou', resize: () => resize(false), resetView: () => resize(true),
+    setState, poke, say, tell, portraits, active: () => [...Object.keys(jobs), ...(busy() && !JOBS[phase].who ? [phase === 'delegating' ? 'bots' : 'dou'] : []), ...(has('delegating') ? ['bots'] : [])], seatOf: id => seat.get(id) || null, leadId: () => lead && lead.s.id, resize: () => resize(false), resetView: () => resize(true),
     setQuota(left) { quota = left == null ? null : Math.max(0, Math.min(100, left)); water.visible = quota !== null; quotaTag.hidden = quota === null; if (quota !== null) { quotaTag.textContent = '額度剩 ' + Math.round(quota) + '%'; waterMat.color.set(quota < 10 ? '#e8605a' : quota < 30 ? '#f2b632' : '#4aa9e6'); waterMat.emissive.copy(waterMat.color); } },
     setWeather(t) { wx = String(t || ''); daylight(); },
     setCalendar(d) { calData = d; calendar.redraw(); },
