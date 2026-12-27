@@ -1,6 +1,7 @@
 // 3D AI 辦公室：場景、角色、動畫。所有模型都是用程式捏出來的，沒有外部模型檔。
 // 用法：const office = createOffice(stageEl, { onPoke }); office.setState(session); office.setQuota(剩餘%); office.setWeather('短暫雨')
 import * as T from './vendor/three.min.js';
+import { createCrew } from './crew.js';
 
 const FONT = '"Noto Sans TC","Microsoft JhengHei",sans-serif';
 const TAU = Math.PI * 2;
@@ -14,6 +15,8 @@ export const STAFF = {
   lu:   { name: '鹿鹿', kind: '梅花鹿', job: '找資料', desc: '讀檔案時捧著書，搜尋時拿放大鏡，在書櫃前找你要的內容。' },
   lin:  { name: '鱗鱗', kind: '穿山甲', job: '跑指令', desc: '顧機房的。執行指令和測試時會拉搖桿，後面的機櫃燈跟著閃。' },
   lan:  { name: '藍藍', kind: '台灣藍鵲', job: '上網、發布', desc: '上網查資料時轉地球儀，發布或推送成果時發射火箭。' },
+  boss: { name: '老闆', kind: '台灣獼猴', job: '就是你', desc: '按「老闆來了」就會走進辦公室，大家列隊迎接。進來以後點地板，可以帶著他到處走、突襲聊八卦的員工。' },
+  cat:  { name: '年糕', kind: '三花貓', job: '辦公室貓', desc: '散步、抓癢、跳上桌、跟著開會。偶爾推倒杯子或踩鍵盤，員工要來收拾。' },
   bots: { name: '小幫手', kind: '三台小機器人', job: '跑腿', desc: '工作太多時，Claude 會派出小幫手分頭處理。平常在右下角充電。' },
 };
 // 每個狀態由誰負責、黑糖站哪裡（x, z）、面向哪裡、擺什麼姿勢
@@ -34,6 +37,20 @@ const JOBS = {
 };
 
 // 現在幾點（?hour=14 可以預覽不同時段的光線）
+// 今天的日出日落（預設臺中，誤差幾分鐘內）
+export function sunTimes(d = new Date(), lat = 24.15, lon = 120.67) {
+  const n = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5), g = TAU / 365 * (n - 1), R = Math.PI / 180;
+  const eq = 229.18 * (.000075 + .001868 * Math.cos(g) - .032077 * Math.sin(g) - .014615 * Math.cos(2 * g) - .040849 * Math.sin(2 * g));
+  const dec = .006918 - .399912 * Math.cos(g) + .070257 * Math.sin(g) - .006758 * Math.cos(2 * g) + .000907 * Math.sin(2 * g);
+  const ha = Math.acos(Math.cos(90.833 * R) / (Math.cos(lat * R) * Math.cos(dec)) - Math.tan(lat * R) * Math.tan(dec)) / R, tz = -d.getTimezoneOffset();
+  return { rise: (720 - 4 * (lon + ha) - eq + tz) / 60, set: (720 - 4 * (lon - ha) - eq + tz) / 60 };
+}
+// 0 = 全黑、1 = 大白天；warm = 日出日落的橘色程度
+function light() {
+  const h = hourNow(), { rise, set } = sunTimes(), ramp = (a, b) => Math.max(0, Math.min(1, (h - a) / (b - a)));
+  const day = Math.min(ramp(rise - .5, rise + .7), 1 - ramp(set - .7, set + .5)), warm = Math.max(0, 1 - Math.min(Math.abs(h - rise - .1), Math.abs(h - set + .1)) / .9);
+  return { h, rise, set, day, warm };
+}
 const hourNow = () => { const q = new URLSearchParams(location.search).get('hour'), d = new Date(); return q ? +q : d.getHours() + d.getMinutes() / 60; };
 
 // ---------- 小工具 ----------
@@ -239,6 +256,16 @@ const BUILD = {
     box(c.body, .34, .27, .15, '#b56d3a', [.42, .42, .14], { rad: .05, r: [0, 1.15, 0] }); box(c.body, .35, .13, .165, '#95552b', [.425, .5, .145], { rad: .04, r: [0, 1.15, 0] });
     put(c.body, new T.TorusGeometry(.22, .06, 10, 28), fur('#f2c14e'), [0, 1.02, .02], { r: [Math.PI / 2, 0, 0] });
   },
+  // 老闆：台灣獼猴，粉臉、西裝、紅領帶
+  boss(c) {
+    [-1, 1].forEach(s => { ball(c.head, .15, c.F, [s * .54, .42, -.04], { s: [.6, 1, .5] }); ball(c.head, .1, fur('#eeb298'), [s * .56, .42, .02], { s: [.5, 1, .4], cast: false }); });
+    ball(c.head, .2, fur('#f0b8a0'), [0, .2, .4], { s: [1.25, .8, .75] }); ball(c.head, .2, fur('#f0b8a0'), [-.17, .42, .32], { s: [1.05, 1.1, .7], cast: false }); ball(c.head, .2, fur('#f0b8a0'), [.17, .42, .32], { s: [1.05, 1.1, .7], cast: false });
+    ball(c.head, .045, mat('#8a5048'), [0, .29, .55], { s: [1.3, .7, .6], cast: false }); put(c.head, new T.TorusGeometry(.07, .012, 6, 16, Math.PI), mat('#6b3a34'), [0, .19, .55], { r: [0, 0, Math.PI], cast: false });
+    [-1, 0, 1].forEach(i => cap(c.head, .045, .12, c.F, [i * .08, .9, .02], { r: [-.3, 0, -i * .5] }));
+    lathe(c.body, .3, 1.06, .02, fur('#fff7e6')); lathe(c.body, .24, 1.06, .045, fur('#34456b'), .42);
+    cap(c.body, .055, .26, mat('#d9402f'), [0, .74, .42], { r: [-.12, 0, 0], s: [1, 1, .5] }); ball(c.body, .06, mat('#b93325'), [0, .95, .36], { s: [1.1, .9, .6] });
+    const t = c.tail = group(c.body, [0, .36, -.38]); for (let i = 0; i < 6; i++) ball(t, .06, c.F, [0, i * .09, -.05 - Math.sin(i * .5) * .14]);
+  },
 };
 
 // 姿勢：手臂 x 往前、z 往外；head x 低頭
@@ -257,6 +284,15 @@ function poseOf(c, name, t) {
     case 'wave': p.aRx = -2.8; p.aRz = .35 + Math.sin(t * 9) * .3; p.hz = Math.sin(t * 3) * .07; p.hy = 0; p.hop = Math.abs(Math.sin(t * 3.2)) * .07; break;
     case 'cheer': p.aLx = p.aRx = -2.75; p.aLz = p.aRz = .4 + Math.sin(t * 8) * .12; p.hop = Math.abs(Math.sin(t * 4.2)) * .24; p.hy = 0; p.hx = -.1; p.eye = 'happy'; break;
     case 'sleep': p.lL = p.lR = -1.35; p.hop = -.02; p.bx = -.16; p.hx = .3; p.hz = .2; p.hy = 0; p.aLx = p.aRx = -.55; p.aLz = p.aRz = -.25; p.by = Math.sin(t * 1.4) * .02; p.eye = 'sleep'; break;
+    case 'stroll': { const k = t * 8.5; p.lL = Math.sin(k) * .6; p.lR = -p.lL; p.aLx = -p.lL * .7; p.aRx = p.lL * .7; p.hop = Math.abs(Math.cos(k)) * .04; p.hy = 0; p.hz = Math.sin(k) * .03; p.bx = .04; break; }
+    case 'drink': { const k = Math.max(0, Math.sin(t * 1.3)); p.aRx = -1.2 - k * .85; p.aRz = -.1 - k * .28; p.hx = -.16 * k; p.eye = k > .6 ? 'happy' : 'open'; break; }
+    case 'sit': p.lL = p.lR = -1.4; p.aLx = p.aRx = -.45; p.aLz = p.aRz = -.1; p.hy = Math.sin(t * .7) * .4; p.bx = -.04; break;
+    case 'talk': p.aRx = -1.1 + Math.sin(t * 5) * .35; p.aRz = .3 + Math.sin(t * 3.1) * .2; p.aLx = -.5 + Math.sin(t * 4.1) * .2; p.hx = Math.sin(t * 6) * .06; p.hy = Math.sin(t * 1.4) * .2; break;
+    case 'listen': p.hx = Math.max(0, Math.sin(t * 1.9)) * .16; p.hy = Math.sin(t * .6) * .15; p.aLx = p.aRx = -.35; p.aLz = p.aRz = -.15; break;
+    case 'bow': { const k = Math.max(0, Math.sin(t * 2)); p.bx = .5 * k; p.hx = .25 * k; p.hy = 0; p.eye = 'happy'; break; }
+    case 'gossip': p.aRx = -2.0; p.aRz = -.35; p.aLx = -.3; p.hy = Math.sin(t * 1.7) * .3; p.hz = .1; p.bx = .12; p.eye = Math.sin(t * .9) > .5 ? 'happy' : 'open'; break;
+    case 'mop': { const k = Math.sin(t * 7); p.bx = .5; p.hx = .2; p.hy = 0; p.aLx = p.aRx = -1.0; p.aLz = .1 + k * .3; p.aRz = .1 - k * .3; break; }
+    case 'scold': p.aLx = p.aRx = -.4; p.aLz = p.aRz = .55; p.hx = .12; p.hz = Math.sin(t * 5) * .1; p.hy = 0; p.bx = .08; break;
     case 'walk': { const k = t * 10.5; p.lL = Math.sin(k) * .7; p.lR = -p.lL; p.aLx = -p.lL * .7; p.aRx = -1.05; p.aRz = -.1; p.hop = Math.abs(Math.cos(k)) * .05; p.hy = 0; p.hz = Math.sin(k) * .04; p.bx = .07; break; }
   }
   return p;
@@ -381,6 +417,7 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     hu:  critter({ fur: '#d3a062', light: '#fff6e6', sleeve: '#5b8fd6', eyeRing: '#fff6e6', build: BUILD.hu }),
     lu:  critter({ fur: '#bd7a45', light: '#fff2df', dark: '#8d5632', sleeve: '#4fa79a', build: BUILD.lu }),
     lin: critter({ fur: '#e6c39a', light: '#f5dfc0', dark: '#c99a68', eyeZ: .455, build: BUILD.lin }),
+    boss: critter({ fur: '#9a7f62', light: '#f0b8a0', dark: '#6f5842', sleeve: '#34456b', scale: 1.46, build: BUILD.boss }),
     lan: critter({ fur: '#3f86dc', light: '#fff', head: '#20242f', bird: true, iris: '#f6c945', lineColor: '#f6c945', build: BUILD.lan }),
   };
   const home = { hu: [-5.5, .62, .16], lu: [-5.4, -3.5, .12], lin: [5.4, -3.5, -.12], lan: [5.5, .55, -.16] };
@@ -389,7 +426,10 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     c.label = document.createElement('div'); c.label.className = 'tag'; c.label.innerHTML = '<b></b><span></span>'; c.label.firstChild.textContent = STAFF[k].name; c.label.lastChild.textContent = STAFF[k].job; labels.append(c.label); }
   const dou = cast.dou; dou.root.position.set(...[JOBS.idle.at[0], 0, JOBS.idle.at[1]]);
   const emote = document.createElement('div'); emote.className = 'emote'; labels.append(emote);
-  const bubble = document.createElement('div'); bubble.className = 'say'; bubble.setAttribute('role', 'status'); labels.append(bubble);
+  // 每個角色各有一個對話泡泡，才能同時講話
+  const bubbles = {}; for (const k of [...Object.keys(cast), 'cat']) { const b = document.createElement('div'); b.className = 'say'; labels.append(b); bubbles[k] = { el: b, until: 0 }; }
+  bubbles.dou.el.setAttribute('role', 'status');
+  const tell = (k, t, ms = 4000) => { const b = bubbles[k]; b.el.textContent = t; b.el.classList.add('show'); b.until = Math.max(prev, performance.now()) + ms; };
 
   // --- 會動的東西 ---
   const ring = put(scene, new T.RingGeometry(.92, 1.1, 48), new T.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .85 }), [0, .075, 0], { r: [-Math.PI / 2, 0, 0], cast: false, receive: false });
@@ -415,12 +455,21 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     const hand = (a, l, lw) => { g.lineWidth = lw; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.sin(a) * l, 128 - Math.cos(a) * l); g.stroke(); };
     hand((d.getHours() % 12 + d.getMinutes() / 60) / 12 * TAU, 54, 14); hand(d.getMinutes() / 60 * TAU, 86, 9); });
   put(scene, new T.CircleGeometry(.39, 40), new T.MeshStandardMaterial({ map: clock.tex }), [-2.9, 3.05, -5.86], { cast: false });
+  // 牆上的月曆：點了打開行事曆
+  let calData = {}; const calendar = canvasTex(400, 480, (g, w, h) => { const d = new Date(), y = d.getFullYear(), m = d.getMonth(); g.fillStyle = '#fffdf6'; g.beginPath(); g.roundRect(0, 0, w, h, 20); g.fill(); g.fillStyle = '#d8664c'; g.beginPath(); g.roundRect(0, 0, w, 96, 20); g.fill(); g.fillRect(0, 60, w, 36);
+    g.fillStyle = '#fff'; g.font = '900 54px ' + FONT; g.textAlign = 'center'; g.fillText((m + 1) + ' 月', w / 2, 68); const first = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate(); g.font = '800 32px ' + FONT;
+    for (let i = 1; i <= n; i++) { const c = (first + i - 1) % 7, r = Math.floor((first + i - 1) / 7), x = 34 + c * 55, yy = 144 + r * 60, k = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(i).padStart(2, '0'), o = calData[k] || {}; if (i === d.getDate()) { g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(x, yy - 11, 27, 0, TAU); g.fill(); } g.fillStyle = (o.off ?? (c === 0 || c === 6)) ? '#c93f2c' : '#5a3d2b'; g.fillText(i, x, yy); if (o.ev) { g.fillStyle = '#2f7fd6'; g.beginPath(); g.arc(x, yy + 16, 5, 0, TAU); g.fill(); } } });
+  box(scene, 1.3, 1.56, .06, '#95552b', [2.98, 2.62, -5.93], { rad: .04 }); const calMesh = put(scene, new T.PlaneGeometry(1.2, 1.44), new T.MeshStandardMaterial({ map: calendar.tex, roughness: .6 }), [2.98, 2.62, -5.885], { cast: false }); calMesh.userData.key = 'calendar';
+  const cooler = put(scene, new T.BoxGeometry(.9, 2.2, .9), new T.MeshBasicMaterial({ visible: false }), [-2.95, 1.1, -5.4], { cast: false }); cooler.userData.key = 'water';
   // 窗外：白天、傍晚、晚上、下雨
   let wx = '';
-  const sky = canvasTex(512, 320, (g, w, h) => { const hr = hourNow(), wet = /雨|雷/.test(wx), grey = wet || /陰/.test(wx);
-    const night = hr < 5.5 || hr >= 18.5, dusk = !night && (hr >= 16.8 || hr < 6.7); const c = night ? ['#1c2850', '#48578c'] : grey ? ['#9fb0bd', '#d5dde0'] : dusk ? ['#f4a06a', '#ffe0a8'] : ['#7cc4f2', '#dff3fb'];
-    const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, c[0]); l.addColorStop(1, c[1]); g.fillStyle = l; g.fillRect(0, 0, w, h);
-    if (night) { g.fillStyle = '#fff6cf'; for (let i = 0; i < 26; i++) g.fillRect((i * 97) % w, (i * 53) % 180, 3, 3); if (!grey) { g.beginPath(); g.arc(400, 70, 28, 0, TAU); g.fill(); } }
+  const mix = (a, b, k) => '#' + new T.Color(a).lerp(new T.Color(b), k).getHexString();
+  const sky = canvasTex(512, 320, (g, w, h) => { const E = light(), wet = /雨|雷/.test(wx), grey = wet || /陰/.test(wx), night = E.day < .35, warm = E.warm * (grey ? .35 : 1);
+    const top = mix(mix('#1c2850', grey ? '#9fb0bd' : '#7cc4f2', E.day), '#e8865e', warm * .6), low = mix(mix('#48578c', grey ? '#d5dde0' : '#dff3fb', E.day), '#ffd08a', warm * .9);
+    const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, top); l.addColorStop(1, low); g.fillStyle = l; g.fillRect(0, 0, w, h);
+    // 太陽沿著當天的軌跡走；晚上換月亮和星星
+    const u = (E.h - E.rise) / (E.set - E.rise); if (!grey && u > -.04 && u < 1.04) { g.fillStyle = warm > .3 ? '#ffb45e' : '#fff3b0'; g.beginPath(); g.arc(40 + u * (w - 80), 230 - Math.sin(Math.max(0, Math.min(1, u)) * Math.PI) * 180, 30, 0, TAU); g.fill(); }
+    if (night) { g.fillStyle = '#fff6cf'; if (!grey) { for (let i = 0; i < 26; i++) g.fillRect((i * 97) % w, (i * 53) % 180, 3, 3); g.beginPath(); g.arc(400, 70, 28, 0, TAU); g.fill(); } }
     else { g.fillStyle = grey ? '#e6ebee' : '#ffffffdd'; [[110, 90, 1], [330, 130, .8]].forEach(([x, y, k]) => { g.beginPath(); g.arc(x, y, 30 * k, 0, TAU); g.arc(x + 36 * k, y - 14 * k, 38 * k, 0, TAU); g.arc(x + 78 * k, y, 28 * k, 0, TAU); g.fill(); }); }
     g.fillStyle = night ? '#2c3d4a' : '#86b071'; g.beginPath(); g.moveTo(0, h); g.lineTo(0, 250); g.quadraticCurveTo(130, 180, 260, 250); g.quadraticCurveTo(390, 190, w, 240); g.lineTo(w, h); g.fill();
     [[60, 70], [150, 105], [230, 60], [330, 120], [430, 80]].forEach(([x, bh], i) => { g.fillStyle = night ? '#3a4568' : ['#f3dcc0', '#e9b48c', '#d9e0cf'][i % 3]; g.fillRect(x, h - bh, 56, bh); g.fillStyle = night ? '#ffd97a' : '#8fb0c4'; for (let a = 0; a < 2; a++) for (let b = 0; b < bh / 28 - 1; b++) g.fillRect(x + 10 + a * 22, h - bh + 10 + b * 26, 13, 13); });
@@ -456,6 +505,11 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
   for (let i = 0; i < N; i++) { bits.push({ x: (Math.random() - .5) * 11, y: Math.random() * 7, z: (Math.random() - .5) * 8 + 1, v: 1.2 + Math.random() * 1.3, r: Math.random() * 6 }); conf.setColorAt(i, new T.Color(['#e8605a', '#f2b632', '#5b8fd6', '#7ea35c', '#f6a8c0'][i % 5])); }
   conf.visible = false; conf.frustumCulled = false; scene.add(conf);
 
+  // --- 日常劇情 ---
+  const crew = createCrew({ T, scene, cast, home, put, box, ball, cyl, cap, group, mat, fur, animate, canvasTex, robot, accent, tell, calm, idleSpot: JOBS.idle.at });
+  const catTag = document.createElement('div'); catTag.className = 'tag'; catTag.innerHTML = '<b></b>'; catTag.firstChild.textContent = STAFF.cat.name; labels.append(catTag);
+  const mark = put(scene, new T.RingGeometry(.22, .32, 32), new T.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0 }), [0, .08, 0], { r: [-Math.PI / 2, 0, 0], cast: false, receive: false });
+
   // --- 鏡頭 ---
   const camera = new T.PerspectiveCamera(30, 1, .5, 90); const ctl = new T.OrbitControls(camera, renderer.domElement);
   const dir = new T.Vector3(0, .8, 1).normalize(); ctl.target.set(0, .75, -.35);
@@ -472,15 +526,16 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
   camera.position.copy(ctl.target).add(dir); resize(true); new ResizeObserver(() => resize(false)).observe(stage);
 
   // --- 點角色 ---
-  const ray = new T.Raycaster(), ptr = new T.Vector2(), hits = Object.values(cast).map(c => c.hit); let down = null, hover = null;
-  const pick = e => { const r = renderer.domElement.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(ptr, camera); return ray.intersectObjects(hits, false)[0]?.object.userData.key || null; };
+  const ray = new T.Raycaster(), ptr = new T.Vector2(), hits = [...Object.values(cast).map(c => c.hit), ...crew.hits, calMesh, cooler], ground = new T.Plane(new T.Vector3(0, 1, 0), 0), spot = new T.Vector3(); let down = null, hover = null;
+  const pick = e => { const r = renderer.domElement.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(ptr, camera); return ray.intersectObjects(hits, false).find(x => x.object.userData.key !== 'boss' || crew.bossIn)?.object.userData.key || null; };
   renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-  renderer.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { const k = pick(e); if (k) { poke(k); onPoke(k, phase); } } down = null; });
+  renderer.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { const k = pick(e); if (k) { poke(k); onPoke(k, busy() ? phase : 'idle'); } else if (ray.ray.intersectPlane(ground, spot) && Math.abs(spot.x) < 8 && spot.z > -6 && spot.z < 6 && crew.bossTo(spot.x, spot.z)) { mark.position.set(spot.x, .08, spot.z); mark.material.opacity = 1; } } down = null; });
   renderer.domElement.addEventListener('pointermove', e => { if (down) return; hover = pick(e); renderer.domElement.style.cursor = hover ? 'pointer' : 'grab'; });
   renderer.domElement.addEventListener('dblclick', () => resize(true));
 
   // --- 狀態 ---
-  let session = null, phase = 'idle', color = new T.Color('#7ea35c'), boardKey = '', doneAt = -99, sayUntil = 0, sayWho = 'dou', time = 0;
+  let session = null, phase = 'idle', color = new T.Color('#7ea35c'), boardKey = '', doneAt = -99, time = 0;
+  const busy = () => phase !== 'idle' && !(phase === 'done' && time - doneAt > 12);   // Claude 收工一陣子後，辦公室回到日常
   function setState(s, hex) {
     session = s; const next = s ? (JOBS[s.phase] ? s.phase : 'working') : 'idle'; color.set(hex || '#7ea35c');
     if (next !== phase) { if (next === 'done') doneAt = time; phase = next; }
@@ -488,9 +543,10 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     const J = JOBS[phase]; emote.textContent = J.emote || ''; emote.dataset.k = J.emote || '';
     for (const key in cast) cast[key].label.classList.toggle('on', key === (J.who || 'dou') && phase !== 'idle');
   }
-  function poke(k = 'dou') { cast[k].poke = 1; }
-  function say(text, ms = 7000, who = 'dou') { sayWho = who; bubble.textContent = text; bubble.classList.add('show'); sayUntil = performance.now() + ms; }
+  function poke(k = 'dou') { if (cast[k]) cast[k].poke = 1; }
+  const say = (text, ms = 7000, who = 'dou') => tell(who, text, ms);
 
+  let calDay = 0;
   // 員工大頭照：把角色暫時搬進小攝影棚拍一張，再放回原位
   function portraits(px = 320) {
     const studio = new T.Scene(); studio.background = new T.Color('#fbe3b8'); studio.environment = scene.environment; studio.environmentIntensity = .45;
@@ -498,13 +554,13 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     const cam = new T.PerspectiveCamera(24, 1, .1, 50), out = {}, pr = renderer.getPixelRatio();
     renderer.setPixelRatio(1); renderer.setSize(px, px, false);
     const shoot = (k, root, y, dist) => { const pos = root.position.clone(), rot = root.rotation.y; studio.add(root); root.position.set(0, 0, 0); root.rotation.y = .16;
-      cam.position.set(0, y + .35, dist); cam.lookAt(0, y, 0); renderer.shadowMap.needsUpdate = true; renderer.render(studio, cam); out[k] = renderer.domElement.toDataURL('image/png'); scene.add(root); root.position.copy(pos); root.rotation.y = rot; };
+      const seen = root.visible; root.visible = true; cam.position.set(0, y + .35, dist); cam.lookAt(0, y, 0); renderer.shadowMap.needsUpdate = true; renderer.render(studio, cam); out[k] = renderer.domElement.toDataURL('image/png'); scene.add(root); root.position.copy(pos); root.rotation.y = rot; root.visible = seen; };
     for (const k in cast) { const c = cast[k], cur = c.cur, b = c.blink; c.cur = {}; c.blink = 2; for (const i in c.items) c.items[i].visible = false; animate(c, 'stand', 0, true); c.head.rotation.set(0, 0, 0); shoot(k, c.root, c.root.scale.x + .2, 7.3 * c.root.scale.x / 1.38); c.cur = cur; c.blink = b; }
-    shoot('bots', bots[0].root, .62, 3.4);
+    shoot('cat', crew.cat.root, .6, 4.3); shoot('bots', bots[0].root, .62, 3.4);
     renderer.setPixelRatio(pr); renderer.setSize(W, H); renderer.render(scene, camera); return out;
   }
 
-  function daylight() { const h = hourNow(), night = h < 5.5 || h >= 18.5; sun.intensity = night ? 1.0 : 2.15; sun.color.set(night ? '#c3cdf5' : h >= 16.8 ? '#ffc890' : '#ffe3b5'); hemi.intensity = night ? .42 : .5; lamps.forEach(l => l.intensity = night ? 7 : 0); scene.background.set(night ? '#4a4258' : '#e9c79a'); sky.redraw(); clock.redraw(); }
+  function daylight() { const E = light(), n = 1 - E.day, wet = /雨|雷|陰/.test(wx) ? .75 : 1; sun.intensity = lerp(1.0, 2.15 * wet, E.day); sun.color.set(mix(mix('#c3cdf5', '#ffe3b5', E.day), '#ffae70', E.warm * .7)); hemi.intensity = lerp(.42, .5, E.day); lamps.forEach(l => l.intensity = 7 * n); scene.background.set(mix('#4a4258', '#e9c79a', E.day)); sky.redraw(); clock.redraw(); const k = new Date().getDate(); if (k !== calDay) { calDay = k; calendar.redraw(); } }
   daylight(); setInterval(daylight, 30000);
 
   const v = new T.Vector3();
@@ -519,20 +575,22 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
   function frame(now) {
     const gap = now - prev; if (phase === 'idle' && gap < 30) return;      // 待命時降到約 30fps 省電
     if (gap <= 0) return; const dt = Math.min(.05, gap / 1000); prev = now; time += dt; frames++;
-    const J = JOBS[phase];
-    // 黑糖走路
+    const B = busy(), J = JOBS[B ? phase : 'idle'];
+    // 黑糖走路（Claude 忙的時候跟著任務走，其他時候照劇情）
     const p = dou.root.position, dx = J.at[0] - p.x, dz = J.at[1] - p.z, d = Math.hypot(dx, dz); let face, pose = J.pose;
+    if (B) {
     if (d > .06) { const st = Math.min(d, dt * (d > 3 ? 5.2 : 3.6)); p.x += dx / d * st; p.z += dz / d * st; face = Math.atan2(dx, dz); pose = 'walk'; } else face = Math.atan2(J.look[0] - p.x, J.look[1] - p.z);
     let da = (face - dou.root.rotation.y) % TAU; if (da > Math.PI) da -= TAU; if (da < -Math.PI) da += TAU; dou.root.rotation.y += da * (1 - Math.exp(-9 * dt));
     p.y = damp(p.y, pose === 'sleep' ? .38 : 0, 8, dt);
-    animate(dou, pose, dt, calm); dou.items.folder.visible = !['idle', 'done', 'waiting', 'thinking', 'publishing'].includes(phase);
+    animate(dou, pose, dt, calm); dou.items.folder.visible = !['idle', 'done', 'waiting', 'thinking', 'publishing'].includes(phase); }
     // 其他員工
     const party = phase === 'done' && time - doneAt < 9;
-    for (const k of ['hu', 'lu', 'lin', 'lan']) { const c = cast[k], on = J.who === k; animate(c, party ? 'cheer' : on ? J.act : 'stand', dt, calm); }
-    const lu = cast.lu; lu.items.book.visible = J.act === 'read'; lu.items.glass.visible = J.act === 'search'; lu.items.page.rotation.y = -((time * .7) % 1) * Math.PI;
-    lu.root.position.x = damp(lu.root.position.x, home.lu[0] + (J.act === 'search' ? Math.sin(time * 1.1) * .8 : 0), 5, dt);
+    crew.update(dt, time, { focus: B ? J.who || null : null, act: J.act, busy: B, party });
+    const lu = cast.lu; lu.items.page.rotation.y = -((time * .7) % 1) * Math.PI;
+    if (lu.items.glass.visible) lu.root.position.x = damp(lu.root.position.x, home.lu[0] + Math.sin(time * 1.1) * .8, 5, dt);
+    mark.material.opacity = Math.max(0, mark.material.opacity - dt * 1.4); mark.visible = mark.material.opacity > 0;
     // 光環
-    const act = J.who ? cast[J.who].root.position : p; ring.position.x = damp(ring.position.x, act.x, 12, dt); ring.position.z = damp(ring.position.z, act.z, 12, dt); ring.visible = phase !== 'idle'; ring.scale.setScalar(1 + Math.sin(time * 4) * .05); ring.material.color.lerp(color, .15); accent.color.lerp(color, .15); accent.emissive.copy(accent.color);
+    const act = J.who ? cast[J.who].root.position : p; ring.position.x = damp(ring.position.x, act.x, 12, dt); ring.position.z = damp(ring.position.z, act.z, 12, dt); ring.visible = B; ring.scale.setScalar(1 + Math.sin(time * 4) * .05); ring.material.color.lerp(color, .15); accent.color.lerp(color, .15); accent.emissive.copy(accent.color);
     // 設備
     const fade = (h, on) => { h.m.material.opacity = damp(h.m.material.opacity, on ? 1 : 0, 9, dt); h.m.visible = h.m.material.opacity > .02; if (h.m.visible && time - h.last > .09) { h.last = time; h.redraw(time); } };
     fade(code, phase === 'editing'); fade(term, phase === 'running');
@@ -546,21 +604,25 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     if (/雨|雷/.test(wx) && time - skyT > .1) { skyT = time; sky.redraw(); }
     ctl.update(); renderer.render(scene, camera);
     // 名牌與對話泡泡
-    for (const k in cast) { const c = cast[k]; place(c.label, c.root.position.x, 0, c.root.position.z + .85); c.label.classList.toggle('hover', hover === k); }
-    const s = cast[sayWho].root.position, top = c => c === 'dou' && pose === 'sleep' ? 2.7 : 2.95;
-    place(bubble, s.x, top(sayWho), s.z); place(emote, p.x + .55, top('dou'), p.z);
-    if (now > sayUntil) bubble.classList.remove('show'); emote.hidden = !J.emote || d > .06 || bubble.classList.contains('show');
+    for (const k in cast) { const c = cast[k]; c.label.hidden = !c.root.visible; if (c.root.visible) place(c.label, c.root.position.x, 0, c.root.position.z + .85); c.label.classList.toggle('hover', hover === k); }
+    const cq = crew.cat.root.position; place(catTag, cq.x, cq.y, cq.z + .5); catTag.hidden = hover !== 'cat';
+    const low = !B && crew.shownOf('dou') === 'sleep'; if (!B) { emote.textContent = 'Zzz'; emote.dataset.k = 'Zzz'; } else { emote.textContent = J.emote || ''; emote.dataset.k = J.emote || ''; }
+    for (const k in bubbles) { const b = bubbles[k]; if (now > b.until) { b.el.classList.remove('show'); continue; } const q = k === 'cat' ? cq : cast[k].root.position; place(b.el, q.x, k === 'cat' ? q.y + 1.25 : 2.85 + (crew.shownOf(k) === 'sit' || (k === 'dou' && low) ? -.3 : 0), q.z); b.el.style.zIndex = Math.round(q.z * 10 + 100); }
+    place(emote, p.x + .55, low ? 2.7 : 2.95, p.z); emote.hidden = (B ? !J.emote || d > .06 : !low) || bubbles.dou.el.classList.contains('show');
     if (quota !== null) place(quotaTag, -2.95, 2.5, -5.4);
   }
   // 把鏡頭拉近的動作交給使用者：滾輪縮放、拖曳轉角度、雙擊復原
   setState(null); requestAnimationFrame(loop);
 
   return {
-    setState, poke, say, portraits, active: () => phase === 'idle' ? null : phase === 'delegating' ? 'bots' : JOBS[phase].who || 'dou', resize: () => resize(false), resetView: () => resize(true),
+    setState, poke, say, tell, portraits, active: () => !busy() ? null : phase === 'delegating' ? 'bots' : JOBS[phase].who || 'dou', resize: () => resize(false), resetView: () => resize(true),
     setQuota(left) { quota = left == null ? null : Math.max(0, Math.min(100, left)); water.visible = quota !== null; quotaTag.hidden = quota === null; if (quota !== null) { quotaTag.textContent = '額度剩 ' + Math.round(quota) + '%'; waterMat.color.set(quota < 10 ? '#e8605a' : quota < 30 ? '#f2b632' : '#4aa9e6'); waterMat.emissive.copy(waterMat.color); } },
-    setWeather(t) { wx = String(t || ''); sky.redraw(); },
+    setWeather(t) { wx = String(t || ''); daylight(); },
+    setCalendar(d) { calData = d; calendar.redraw(); },
+    crew, light,
     stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, frames, phase, ratio, halfShadow }),
     // 測試用：快轉幾秒、拉近看某個角色
+    where: () => crew.shown(),
     advance(sec) { for (let i = 0; i < sec * 30; i++) frame(prev + 33.4); },
     closeup(k) { const q = cast[k].root.position; ctl.target.set(q.x, 1.5, q.z); ctl.minDistance = 1; camera.position.set(q.x + .8, 3.2, q.z + 7.4); ctl.update(); },
     bench(n = 40) { const gl = renderer.getContext(), px = new Uint8Array(4), t = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t) / n; },

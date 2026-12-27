@@ -54,6 +54,25 @@
   ```
 - **今日重大新聞**：每小時從 Google 新聞焦點、中央社（政治、國際）、BBC 中文抓頭條，每則都附出處、發布時間和原文連結。有 Gemini 金鑰時，每天產生一次 AI 重點摘要（只根據頭條內容）；沒有金鑰就列出 Google 新聞焦點的前 5 則。
 
+## 辦公室日常
+
+不扣 token，頁面和本機伺服器自己跑：
+
+- **劇情按鈕**（畫面下方）：自動、上工、開會（每人報告最近兩件沒打勾的事）、休息（聊新聞）、老闆來了、悄悄話、下午茶、貓咪闖禍。老闆進來後點地板可以走動，靠近聊八卦的員工，他們會裝忙。Claude 在工作時，負責的員工一定回座位。
+- **待辦**：交給某位員工、可設時間，時間到沒打勾會跳通知。
+- **日常**：晨間簡報、喝水打卡、專注 25 分鐘、YouTube Music、今天結算，以及所有提醒時間的設定。
+- **行事曆**：點牆上的月曆或上方按鈕。國定假日來自 [ruyut/TaiwanCalendar](https://github.com/ruyut/TaiwanCalendar)，每月更新。
+- **YouTube Music**：貼歌曲或公開歌單的連結，用 YouTube 播放器播放（YouTube Music 沒有官方嵌入播放器）。私人歌單和「喜歡的音樂」放不出來。
+- **窗外和布置**：日出日落依臺中當天的太陽計算，下雨跟著天氣資料；節日布置依國曆和農曆自動換，`?fest=lunar` 可以預覽（xmas、newyear、lunar、lantern、valentine、children、dragon、moon、national、halloween）。
+- **通知**：頁面跳卡片，同時發 Windows 桌面通知，可在設定關掉。
+
+會扣 Claude 用量，用這台電腦的 `claude` 指令執行，只給它上網工具，不能讀寫檔案或執行指令：
+
+- **交辦**：送出才會跑，預設用 Sonnet。
+- **每天一次的整理**：7:24 一次做完晨間簡報、員工閒聊和工作清單，預設用 Haiku。伺服器沒開就等開了再補做（18:00 前）。沒跑成功就改用不扣 token 的簡易版晨報。
+
+第一次使用要先登入：在終端機執行 `claude`，輸入 `/login`。模型可在 config.json 用 `claudeModel`（交辦）和 `claudeDailyModel`（每日整理）更換。資料都在 `~/.claude/agent-studio/life.json`。
+
 ## 運作方式
 
 1. `hook.js`：註冊在 `~/.claude/settings.json` 的 hooks（SessionStart、UserPromptSubmit、PreToolUse、PostToolUse、Notification、Stop、SubagentStop、SessionEnd）。每個事件把狀態寫到 `~/.claude/agent-studio/sessions/<session_id>.json`。Claude 的任務清單（update_plan／TodoWrite）會被讀出來當成進度條。

@@ -324,6 +324,9 @@ async function chat(body) {
   }
 }
 
+// ---------- 辦公室日常（待辦、提醒、交辦）----------
+const life = require('./life')({ root: ROOT, config, weatherText, getNews: () => news, getSessions: readSessions, logError });
+
 // ---------- HTTP ----------
 let lastViewAt = 0;
 const VIEWING_MS = 90 * 1000;   // 背景分頁會被降速（最慢約一分鐘抓一次），所以寬鬆一點
@@ -345,6 +348,11 @@ const server = http.createServer(async (req, res) => {
     if (url === '/api/ping') return send(res, 200, { ok: true, viewing: Date.now() - lastViewAt < VIEWING_MS });
     if (url === '/api/state') { lastViewAt = Date.now(); return send(res, 200, { now: Date.now(), sessions: readSessions() }); }
     if (url === '/api/usage') return send(res, 200, { now: Date.now(), usage: readUsage(), ai: !!geminiKey() });
+    if (url === '/api/life') {
+      if (req.method !== 'POST') return send(res, 200, life.view());
+      const b = await readBody(req);
+      try { return send(res, 200, life.op(b)); } catch (e) { return send(res, 400, { error: String(e.message).slice(0, 200) }); }
+    }
     if (url === '/api/news' && req.method === 'GET') {
       const retryAi = geminiKey() && news.summary && news.summary.kind !== 'ai' && Date.now() - (news.summary.generatedAt || 0) > 15 * 60 * 1000;
       if (Date.now() - news.fetchedAt > HEADLINE_TTL || !news.summary || news.summary.date !== dayKey() || retryAi) refreshNews(retryAi);
@@ -373,7 +381,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
     // 只開放這幾個檔案，不做任意路徑對應
-    const scripts = { '/office.js': 'office.js', '/vendor/three.min.js': 'vendor/three.min.js' };
+    const scripts = { '/office.js': 'office.js', '/crew.js': 'crew.js', '/life-ui.js': 'life-ui.js', '/vendor/three.min.js': 'vendor/three.min.js' };
     if (scripts[url]) {
       return fs.readFile(path.join(PUB, scripts[url]), (err, buf) => {
         if (err) { res.writeHead(500); return res.end('script missing'); }
@@ -388,4 +396,4 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.on('error', e => { if (e.code === 'EADDRINUSE') process.exit(0); throw e; });
-server.listen(PORT, '127.0.0.1', () => console.log('Agent Studio → http://localhost:' + PORT));
+server.listen(PORT, '127.0.0.1', () => { life.start(); refreshWeather().catch(() => {}); refreshNews(false); console.log('Agent Studio → http://localhost:' + PORT); });

@@ -80,14 +80,14 @@ button{cursor:pointer}
 .badge{background:var(--accent);color:#fff;font-weight:900;font-size:14px;border-radius:12px;padding:8px 14px;white-space:nowrap;transition:background .4s}
 .action{font-size:18px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .timer{font-variant-numeric:tabular-nums;color:var(--muted);font-size:15px}
-.stale{left:16px;right:calc(var(--panel) + 32px);bottom:86px;text-align:center;font-size:13px;font-weight:700;display:none;pointer-events:none}
+.stale{left:16px;right:calc(var(--panel) + 32px);bottom:134px;text-align:center;font-size:13px;font-weight:700;display:none;pointer-events:none}
 .stale.show{display:block}
 .stale span{background:#fff0cf;color:#7a4a08;border-radius:12px;padding:6px 14px;display:inline-block}
 
 /* 右側面板 */
 .side{right:16px;top:74px;bottom:18px;width:var(--panel);display:flex;flex-direction:column;background:var(--cream);border-radius:22px;box-shadow:var(--shadow);overflow:hidden}
 .seg{display:flex;gap:4px;padding:10px 10px 8px;background:var(--cream2)}
-.seg button{flex:1;border:0;background:none;border-radius:12px;min-height:38px;font-size:14px;font-weight:800;color:var(--muted)}
+.seg button{flex:1;padding:0 2px;border:0;background:none;border-radius:12px;min-height:38px;font-size:14px;font-weight:800;color:var(--muted)}
 .seg button:hover{background:#fff8}
 .seg button[aria-selected=true]{background:var(--green);color:#fff}
 .seg .fold{flex:0 0 38px;font-size:16px}
@@ -177,6 +177,70 @@ button{cursor:pointer}
 .staff .job{font-size:14px;font-weight:800;color:#3f6a26;margin:1px 0 4px}
 .staff li.on .job::after{content:"正在忙";margin-left:8px;background:var(--accent);color:#fff;border-radius:99px;padding:1px 9px;font-size:11.5px}
 .staff p{margin:0;font-size:13.5px;line-height:1.6;color:var(--muted)}
+/* 劇情按鈕、通知卡 */
+.dock{left:16px;right:calc(var(--panel) + 32px);bottom:84px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;pointer-events:none}
+.dock button{pointer-events:auto;border:0;background:var(--cream);border-radius:12px;min-height:38px;padding:0 13px;font-size:13px;font-weight:800;box-shadow:var(--shadow)}
+.dock button:hover{background:#fff}
+.dock button[aria-pressed=true]{background:var(--green);color:#fff;box-shadow:0 3px 0 #456630}
+.cards{right:calc(var(--panel) + 32px);top:190px;width:270px;display:flex;flex-direction:column;gap:10px}
+.card{background:#fff;border-radius:16px;box-shadow:0 8px 24px #5a3d2b40;padding:12px 14px;font-size:13.5px;line-height:1.55}
+.card.due{background:#fff0cf}
+.card b{font-size:15px}
+.card p{margin:2px 0 8px;color:var(--muted);word-break:break-word}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mini{border:0;border-radius:10px;min-height:32px;padding:0 12px;font-size:12.5px;font-weight:800;background:#eadfca}
+.mini:disabled{opacity:.6}
+.mini.go{background:var(--green);color:#fff}
+/* 待辦、日常 */
+.fld{border:1.5px solid var(--line);background:#fff;border-radius:11px;min-height:38px;padding:4px 10px;font:inherit;font-size:14px;color:var(--ink);min-width:0}
+textarea.fld{width:100%;resize:vertical;min-height:64px;line-height:1.5}
+.err{color:#b3352a;font-size:12.5px;margin:4px 0 0}
+.err:empty{display:none}
+.todos,.asks,.plain{list-style:none;margin:8px 0 0;padding:0}
+.todos li{display:flex;align-items:flex-start;gap:6px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.todos label{flex:1;display:flex;gap:10px;cursor:pointer;min-width:0}
+.todos input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--green)}
+.todos .tx{font-size:14px;line-height:1.45;word-break:break-word;min-width:0}
+.todos small{display:block;color:var(--muted);font-size:12px}
+.todos small.late{color:#b3352a;font-weight:700}
+.todos .done .tx{text-decoration:line-through;color:var(--faint)}
+.x{border:0;background:none;color:var(--faint);min-width:28px;min-height:28px;border-radius:50%;font-size:12px}
+.x:hover{background:#d9483b22;color:#b3352a}
+.asks li{padding:9px 0;border-bottom:1px dashed var(--line);font-size:13.5px;line-height:1.6;word-break:break-word}
+.asks p{margin:2px 0;color:var(--muted)}
+.asks a,.plain a{color:#1f67b3}
+.asks small{color:#3f6a26;font-weight:700}
+.plain li{padding:4px 0;font-size:13.5px;line-height:1.55}
+.kv{display:grid;grid-template-columns:44px 1fr;gap:8px;font-size:13.5px;line-height:1.6;padding:2px 0}
+.cups{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.cups i{width:22px;height:27px;border:2px solid #7fb6e0;border-top-color:transparent;border-radius:3px 3px 8px 8px}
+.cups i.on{background:#4a9ee0;border-color:#4a9ee0}
+.focus{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1;flex:1}
+.player iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;display:block;margin:0 0 10px;background:#000}
+.set{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;font-size:13.5px;margin-top:10px}
+.set input[type=number]{width:84px}
+.set input[type=checkbox]{width:20px;height:20px;accent-color:var(--green);justify-self:end}
+details summary{cursor:pointer;font-weight:900;font-size:15px}
+/* 行事曆 */
+.cal{width:min(820px,calc(100vw - 32px))}
+.calb{display:grid;grid-template-columns:1.5fr 1fr;gap:24px}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;align-content:start}
+.calg .wk{text-align:center;font-size:12px;color:var(--muted);font-weight:700;padding:4px 0}
+.day{position:relative;border:0;background:none;border-radius:12px;min-height:56px;padding:5px 2px;display:flex;flex-direction:column;align-items:center;line-height:1.25;overflow:hidden}
+.day:hover{background:#fbefd8}
+.day b{font-size:16px}
+.day small{font-size:10.5px;color:inherit}
+.day.off{color:#b8341f}
+.day.today{background:#ffe2a6}
+.day.sel{box-shadow:inset 0 0 0 2.5px var(--green)}
+.day i{position:absolute;right:7px;top:7px;width:8px;height:8px;border-radius:50%;background:var(--blue)}
+.cal h3{margin:0 0 4px}
+.cal ul.plain{display:block;margin-top:6px}
+.staff.cal .plain li{min-height:32px}
+#calPrev,#calNext{font-size:22px;min-width:46px}
+.cal .plain li{display:flex;justify-content:space-between;align-items:center}
+.cal form{display:grid;gap:8px;margin-top:14px}
+@media (max-width:700px){.calb{grid-template-columns:1fr}.day{min-height:46px}}
 /* 指令地圖 */
 .mapview{position:fixed;inset:0;z-index:50;background:#3b281c99;display:none;padding:24px}
 .mapview.show{display:flex}
@@ -196,7 +260,10 @@ button{cursor:pointer}
   .steps{right:8px}
   .side{left:10px;right:10px;width:auto;top:56vh;bottom:10px}
   .now{right:16px;bottom:calc(44vh + 10px)}
-  .stale{right:16px;bottom:calc(44vh + 74px)}
+  .dock{right:16px;bottom:calc(44vh + 72px);flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;pointer-events:auto}
+  .dock button{flex:none}
+  .cards{right:10px}
+  .stale{right:16px;bottom:calc(44vh + 122px)}
   .seg .fold{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -215,6 +282,7 @@ button{cursor:pointer}
     <div class="opt"><small>7 天用量</small><b id="hu7">–</b></div>
   </div>
   <button class="btn" id="openStaff" title="看看每位員工負責什麼工作">員工介紹</button>
+  <button class="btn" id="openCal" title="國定假日和行程，點牆上的月曆也可以">行事曆</button>
   <button class="btn" id="openMap" title="打開 Skills 指令地圖">指令地圖</button>
   <button class="btn" id="refreshAll" title="重新抓取任務狀態、用量、天氣和新聞">全部重新整理</button>
 </header>
@@ -223,10 +291,15 @@ button{cursor:pointer}
 <div class="hud stale" id="stale"><span></span></div>
 <div class="hud now"><div><span class="badge" id="badge">待命</span><span class="action" id="action">等你丟任務過來</span><span class="timer" id="timer">00:00</span></div></div>
 
+<div class="hud dock" id="dock" role="group" aria-label="辦公室劇情">
+  <button data-m="auto" title="員工自己輪流上工和休息">自動</button><button data-m="work" title="大家回座位做事">上工</button><button data-m="meet" title="每人報告最近兩件還沒打勾的事">開會</button><button data-m="rest" title="到休息區聊新聞">休息</button>
+  <button data-m="greet" title="員工排隊迎接，進來後點地板可以走動">老闆來了</button><button data-m="gossip" title="老闆一靠近就裝忙">悄悄話</button><button data-m="snack" title="推車送點心，每天下午也會自動來">下午茶</button><button id="mischief" title="推倒杯子或踩鍵盤">貓咪闖禍</button>
+</div>
+<div class="hud cards" id="cards" role="status"></div>
 <button class="btn hud unfold" id="unfold">打開面板</button>
 <aside class="hud side">
   <div class="seg" role="tablist">
-    <button role="tab" data-p="task" aria-selected="true">任務</button><button role="tab" data-p="chat" aria-selected="false">聊天</button>
+    <button role="tab" data-p="task" aria-selected="true">任務</button><button role="tab" data-p="todo" aria-selected="false">待辦</button><button role="tab" data-p="day" aria-selected="false">日常</button><button role="tab" data-p="chat" aria-selected="false">聊天</button>
     <button role="tab" data-p="wx" aria-selected="false">天氣</button><button role="tab" data-p="news" aria-selected="false">新聞</button>
     <button class="fold" id="fold" title="收起面板" aria-label="收起面板">✕</button>
   </div>
@@ -243,6 +316,26 @@ button{cursor:pointer}
       </div><div class="note" id="usageNote"></div></div>
     <div><h3>動作紀錄</h3><ul class="log" id="log"></ul></div>
   </section>
+  <section class="pane" id="p-todo">
+    <div><h3>待辦 <span class="more" id="todoCount"></span></h3>
+      <form id="todoForm"><input class="fld" id="todoIn" maxlength="120" style="width:100%" placeholder="要做什麼" aria-label="待辦內容" autocomplete="off">
+        <div class="row" style="margin-top:8px"><select class="fld" id="todoWho" aria-label="交給誰"><option value="dou">黑糖</option><option value="hu">阿虎</option><option value="lu">鹿鹿</option><option value="lin">鱗鱗</option><option value="lan">藍藍</option></select>
+        <input class="fld" type="time" id="todoDue" aria-label="提醒時間，可不填" title="提醒時間，可不填"><button class="mini go">加入</button></div><p class="err" id="todoErr"></p></form>
+      <ul class="todos" id="todoList"></ul><details id="doneBox" hidden><summary id="doneSum" style="font-size:13px;margin-top:10px"></summary><ul class="todos" id="doneList"></ul></details></div>
+    <div><h3>交辦給 Claude <span class="more">會扣用量</span></h3>
+      <form id="askForm"><textarea class="fld" id="askIn" maxlength="500" placeholder="例如：查 1/10 臺中到臺北的高鐵早班車，前一晚提醒我訂票" aria-label="交辦內容"></textarea><div class="row"><button class="mini go">送出交辦</button><span class="note" style="margin:0" id="askBusy"></span></div><p class="err" id="askErr"></p></form>
+      <ul class="asks" id="askList"></ul></div>
+  </section>
+  <section class="pane" id="p-day">
+    <div><h3>晨間簡報 <span class="more" id="briefAt"></span></h3><div id="brief"></div><div class="row" style="margin-top:8px"><button class="mini" id="briefGo">現在整理一次</button><span class="note" style="margin:0">會扣用量</span></div></div>
+    <div><h3>喝水 <span class="more" id="waterN"></span></h3><div class="cups" id="cups" role="img"></div><div class="row"><button class="mini go" id="waterAdd">喝了一杯</button><button class="mini" id="waterUndo">少算一杯</button></div><p class="note" id="waterLog"></p></div>
+    <div><h3>專注 25 分鐘 <span class="more" id="focusN"></span></h3><div class="row"><span class="focus" id="focusT">25:00</span><button class="mini go" id="focusGo">開始專注</button></div><div class="bar"><i id="focusBar"></i></div></div>
+    <div><h3>YouTube Music <span class="more"><a id="musicOpen" target="_blank" rel="noopener noreferrer" style="color:#1f67b3" hidden>在 YouTube Music 開啟</a></span></h3><div class="player" id="player"></div>
+      <form id="musicForm" class="row"><input class="fld" id="musicIn" style="flex:1" placeholder="貼上歌曲或歌單的分享連結" aria-label="YouTube Music 連結" autocomplete="off"><button class="mini go">播放</button></form><p class="err" id="musicErr"></p><p class="note">歌單要設成公開或不公開（知道連結可看）。少數歌曲的版權方不開放在別的網頁播放，可以改按「在 YouTube Music 開啟」。</p></div>
+    <div><h3>今天結算</h3><div style="font-size:14px" id="sumText"></div><ul class="plain" id="sumList"></ul></div>
+    <details><summary>時間和提醒設定</summary><form class="set" id="setForm"><label for="s-briefAt">晨間簡報</label><input class="fld" type="time" id="s-briefAt"><label for="s-workAt">上班</label><input class="fld" type="time" id="s-workAt"><label for="s-lunchAt">午餐提醒</label><input class="fld" type="time" id="s-lunchAt"><label for="s-snackAt">下午茶</label><input class="fld" type="time" id="s-snackAt"><label for="s-offAt">下班（提前 10 分鐘結算）</label><input class="fld" type="time" id="s-offAt"><label for="s-waterEvery">幾分鐘提醒喝水（0 不提醒）</label><input class="fld" type="number" id="s-waterEvery" min="0" max="240"><label for="s-waterGoal">一天幾杯水</label><input class="fld" type="number" id="s-waterGoal" min="1" max="20">
+      <label for="s-push">Windows 桌面通知</label><input type="checkbox" id="s-push"><label for="s-daily">每天自動請 Claude 整理（扣用量）</label><input type="checkbox" id="s-daily"></form><button class="mini" id="pushTest" style="margin-top:10px">測試桌面通知</button></details>
+  </section>
   <section class="pane" id="p-chat">
     <h3>跟黑糖聊天 <span class="more" id="chatMode"></span></h3>
     <div class="msgs" id="msgs"></div>
@@ -255,10 +348,14 @@ button{cursor:pointer}
   <section class="pane" id="p-wx"><div><h3>天氣 <span class="more"><button class="ghost" id="wxRefresh">重新整理</button></span></h3>
     <div class="wx" id="wx"><div class="empty">天氣載入中…</div></div><div class="credit" id="wxCredit"></div></div></section>
   <section class="pane" id="p-news"><div><h3><span id="ptsTitle">今日焦點</span> <span class="more"><button class="ghost" id="newsRefresh">重新整理</button></span></h3>
-    <ul class="pts" id="pts"><li class="empty">新聞載入中…</li></ul></div><div><h3>最新頭條</h3><ul class="heads" id="heads"></ul><div class="credit" id="newsCredit"></div></div></section>
+    <ul class="pts" id="pts"><li class="empty">新聞載入中…</li></ul></div><div><h3>最新頭條</h3><ul class="heads" id="heads"></ul><div class="credit" id="newsCredit"></div></div><div id="crewChatBox" hidden><h3>員工在聊的新聞</h3><ul class="plain" id="crewChat"></ul></div></section>
 </aside>
 
 <dialog class="staff" id="staff" aria-labelledby="staffT"><div class="staff-h"><h2 id="staffT">員工介紹</h2><button class="btn" id="closeStaff">關閉</button></div><ul id="staffList"></ul></dialog>
+
+<dialog class="staff cal" id="cal" aria-labelledby="calT"><div class="staff-h"><button class="btn" id="calPrev" aria-label="上個月">‹</button><h2 id="calT" style="text-align:center"></h2><button class="btn" id="calNext" aria-label="下個月">›</button><button class="btn" id="calClose">關閉</button></div>
+  <div class="calb"><div class="calg" id="calGrid"></div><div><h3 id="calDay"></h3><ul class="plain" id="calList"></ul>
+    <form id="evForm"><input class="fld" id="evIn" maxlength="80" placeholder="新增行程" aria-label="行程內容" autocomplete="off"><div class="row"><input class="fld" type="date" id="evDay" aria-label="日期"><input class="fld" type="time" id="evTime" aria-label="時間，可不填"></div><button class="mini go">加入行程</button><p class="err" id="evErr"></p></form></div></div></dialog>
 
 <div class="mapview" id="mapView" role="dialog" aria-label="Skills 指令地圖">
   <div class="mapbox"><div class="mapbar"><b>Skills 指令地圖</b><a href="/skills-map" target="_blank" rel="noopener">在新分頁開啟</a><button class="btn" id="closeMap">關閉（Esc）</button></div>
@@ -277,9 +374,9 @@ const $ = id => document.getElementById(id);
 let state = {sessions:[], now:Date.now()}, chosen = null, offset = 0, lastLogKey = '', planKey = '';
 
 // ===== 3D 辦公室（顯示卡不支援時，其他資訊照樣能看）=====
-let office = null, STAFF = null;
-const inset = () => innerWidth <= 760 ? {right:0, top:190, bottom:innerHeight * .44 + 60}
-  : {right: document.body.classList.contains('folded') ? 0 : $('fold').closest('.side').offsetWidth + 16, top: 170, bottom: 60};
+let office = null, STAFF = null, life = null;
+const inset = () => innerWidth <= 760 ? {right:0, top:190, bottom:innerHeight * .44 + 120}
+  : {right: document.body.classList.contains('folded') ? 0 : $('fold').closest('.side').offsetWidth + 16, top: 170, bottom: 100};
 try { const m = await import('/office.js'); STAFF = m.STAFF; office = m.createOffice($('stage'), {inset, onPoke: pokeTalk}); window.__office = office; }
 catch (e) { console.error(e); const d = document.createElement('div'); d.className = 'nogl'; d.innerHTML = '<p>這台電腦的瀏覽器開不了 3D 畫面。<br>右邊的資訊仍然可以用，也可以改看<a href="/classic">舊版機器人頁面</a>。</p>'; $('stage').append(d); }
 
@@ -495,6 +592,7 @@ function srcLine(r, withTitle){
   return s;
 }
 function drawNews(n){
+  life && life.setNews(n.items);
   const pts = $('pts'); pts.textContent = '';
   const sm = n.summary;
   $('ptsTitle').textContent = sm && sm.kind === 'ai' ? '今日重點（AI 摘要）' : '今日焦點';
@@ -546,7 +644,11 @@ const TALK = {
 const DUTY = {hu:['editing'], lu:['reading','searching'], lin:['running'], lan:['web','publishing']};
 const say = (text, ms) => office && office.say(text, ms);
 const poke = () => office && office.poke();
-function pokeTalk(k, phase){ const t = TALK[k], list = k === 'dou' ? (t[phase] || t.any) : DUTY[k].includes(phase) ? t.on : phase === 'done' ? ['下班前完成，耶！'] : t.any;
+function pokeTalk(k, phase){
+  if (k === 'calendar') return life && life.openCal();
+  if (k === 'water') { life && life.water(); return office.say('喝水打卡 +1', 2500, 'lu'); }
+  if (k === 'cat') return office.tell('cat', ['喵～','呼嚕呼嚕','（蹭）','喵？罐頭？'][Math.floor(Math.random() * 4)], 2500);
+  if (k === 'boss') return office.tell('boss', ['點地板我就走過去','大家辛苦了'][Math.floor(Math.random() * 2)], 2500); const t = TALK[k], list = k === 'dou' ? (t[phase] || t.any) : DUTY[k].includes(phase) ? t.on : phase === 'done' ? ['下班前完成，耶！'] : t.any;
   office.say(list[Math.floor(Math.random() * list.length)], 3500, k); }
 
 // ===== 員工介紹 =====
@@ -572,6 +674,8 @@ $('steps').addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.
 addEventListener('resize', () => { const li = document.querySelector('#steps .in_progress'); if (li) $('steps').scrollTo({left: li.offsetLeft - 190}); });
 setInterval(tick, 1000);
 const Q = new URLSearchParams(location.search);
+const { startLife } = await import('/life-ui.js');
+life = startLife(office, p => { document.body.classList.remove('folded'); document.querySelector('.seg [data-p=' + p + ']').click(); }); pollNews();
 if (Q.has('demo')) demo(Q.get('demo')); else { poll(); setInterval(poll, 700); }
 
 // ?demo：不接 Claude，自己輪播所有動作；?demo=running 只看一種
