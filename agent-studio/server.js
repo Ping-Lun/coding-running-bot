@@ -294,7 +294,7 @@ function offlineReply(text) {
     return w + '。' + (rainy ? '記得帶傘 ☔' : '看起來不太會下雨 🌤️');
   }
   if (/新聞/.test(t)) return news.items && news.items[0] ? '最新一則：「' + news.items[0].title + '」（' + news.items[0].source + '）。右邊有完整列表喔！' : '新聞還在抓，等我一下。';
-  if (/你好|嗨|hi|hello/i.test(t)) return '嗨嗨！我是豆豆，有任務就交給 Claude，我負責實況轉播 📺';
+  if (/你好|嗨|hi|hello/i.test(t)) return '嗨嗨！我是黑糖，有任務就交給 Claude，我負責實況轉播 📺';
   return '我現在是離線模式，只聽得懂「用量」「在忙什麼」「笑話」「新聞」「幾點」這些。設定 Gemini 金鑰之後我就能跟你自由聊天囉！';
 }
 
@@ -315,7 +315,7 @@ async function chat(body) {
   ].join('');
   try {
     const reply = await gemini(msgs, { maxTokens: 400,
-      system: '你是「豆豆」，一隻台灣黑熊，是 Agent Studio 這間 3D AI 辦公室的主管，帶著阿虎（石虎，寫程式）、鹿鹿（梅花鹿，找資料）、鱗鱗（穿山甲，跑指令）、藍藍（台灣藍鵲，上網和發布）實況轉播 Claude 的工作進度，也陪使用者聊天。' +
+      system: '你是「黑糖」，一隻台灣黑熊，是 Agent Studio 這間 3D AI 辦公室的主管，帶著阿虎（石虎，寫程式）、鹿鹿（梅花鹿，找資料）、鱗鱗（穿山甲，跑指令）、藍藍（台灣藍鵲，上網和發布）實況轉播 Claude 的工作進度，也陪使用者聊天。' +
         '個性活潑、貼心、有點調皮。一律用台灣繁體中文，回答簡短（80 字以內），可以用一個表情符號。' + ctx });
     return { reply: reply || '……我腦袋打結了，再說一次？', mode: 'ai' };
   } catch (e) {

@@ -229,13 +229,13 @@ button{cursor:pointer}
     <div><h3>動作紀錄</h3><ul class="log" id="log"></ul></div>
   </section>
   <section class="pane" id="p-chat">
-    <h3>跟豆豆聊天 <span class="more" id="chatMode"></span></h3>
+    <h3>跟黑糖聊天 <span class="more" id="chatMode"></span></h3>
     <div class="msgs" id="msgs"></div>
     <div class="quick">
       <button data-q="你現在在忙什麼？">在忙什麼？</button><button data-q="我的 Claude 用量還剩多少？">用量還剩多少？</button>
       <button data-q="今天天氣如何？要帶傘嗎？">要帶傘嗎？</button><button data-q="講個笑話">講個笑話</button><button data-q="我好累，鼓勵我一下">鼓勵我一下</button>
     </div>
-    <form class="send" id="sendForm"><input id="chatIn" maxlength="500" placeholder="跟豆豆說點什麼…" aria-label="訊息" autocomplete="off"><button class="btn blue" id="sendBtn">送出</button></form>
+    <form class="send" id="sendForm"><input id="chatIn" maxlength="500" placeholder="跟黑糖說點什麼…" aria-label="訊息" autocomplete="off"><button class="btn blue" id="sendBtn">送出</button></form>
   </section>
   <section class="pane" id="p-wx"><div><h3>天氣 <span class="more"><button class="ghost" id="wxRefresh">重新整理</button></span></h3>
     <div class="wx" id="wx"><div class="empty">天氣載入中…</div></div><div class="credit" id="wxCredit"></div></div></section>
@@ -505,7 +505,7 @@ function addMsg(role, text){ const d = document.createElement('div'); d.classNam
 async function sendChat(text){
   text = String(text || '').trim(); if (!text) return;
   addMsg('me', text); chatHist.push({role:'me', text}); $('chatIn').value = '';
-  const t = addMsg('bot typing', '豆豆想一下…'); $('sendBtn').disabled = true;
+  const t = addMsg('bot typing', '黑糖想一下…'); $('sendBtn').disabled = true;
   try {
     const r = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({messages: chatHist.slice(-12)})});
     const j = await r.json(); const reply = j.reply || ('出錯了：' + (j.error || r.status));
@@ -515,7 +515,7 @@ async function sendChat(text){
 }
 $('sendForm').onsubmit = e => { e.preventDefault(); sendChat($('chatIn').value); };
 document.querySelectorAll('.quick button').forEach(b => b.onclick = () => sendChat(b.dataset.q));
-addMsg('bot', '嗨！我是豆豆，這間 AI 辦公室的主管。Claude 工作時我會帶大家開工，你也可以跟我聊天。');
+addMsg('bot', '嗨！我是黑糖，這間 AI 辦公室的主管。Claude 工作時我會帶大家開工，你也可以跟我聊天。');
 
 // ===== 角色說話 =====
 const TALK = {

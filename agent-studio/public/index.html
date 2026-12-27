@@ -473,7 +473,7 @@ svg .accent-s{stroke:var(--accent);transition:stroke .4s}
   </section>
 
   <div class="card chat">
-    <h3>跟豆豆聊天 <span class="more" id="chatMode"></span></h3>
+    <h3>跟黑糖聊天 <span class="more" id="chatMode"></span></h3>
     <div class="msgs" id="msgs"></div>
     <div class="quick">
       <button data-q="你現在在忙什麼？">在忙什麼？</button>
@@ -482,7 +482,7 @@ svg .accent-s{stroke:var(--accent);transition:stroke .4s}
       <button data-q="講個笑話">講個笑話</button>
       <button data-q="我好累，鼓勵我一下">鼓勵我一下</button>
     </div>
-    <form class="send" id="sendForm"><input id="chatIn" maxlength="500" placeholder="跟豆豆說點什麼…" autocomplete="off"><button class="btn" id="sendBtn">送出</button></form>
+    <form class="send" id="sendForm"><input id="chatIn" maxlength="500" placeholder="跟黑糖說點什麼…" autocomplete="off"><button class="btn" id="sendBtn">送出</button></form>
   </div>
   </div>
 
@@ -806,7 +806,7 @@ function addMsg(role, text){ const d = document.createElement('div'); d.classNam
 async function sendChat(text){
   text = String(text || '').trim(); if (!text) return;
   addMsg('me', text); chatHist.push({role:'me', text}); $('chatIn').value = '';
-  const t = addMsg('bot typing', '豆豆想一下…'); $('sendBtn').disabled = true;
+  const t = addMsg('bot typing', '黑糖想一下…'); $('sendBtn').disabled = true;
   try {
     const r = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({messages: chatHist.slice(-12)})});
     const j = await r.json(); const reply = j.reply || ('出錯了：' + (j.error || r.status));
@@ -816,7 +816,7 @@ async function sendChat(text){
 }
 $('sendForm').onsubmit = e => { e.preventDefault(); sendChat($('chatIn').value); };
 document.querySelectorAll('.quick button').forEach(b => b.onclick = () => sendChat(b.dataset.q));
-addMsg('bot', '嗨！我是豆豆 🤖 Claude 在工作時我會實況轉播，你也可以跟我聊天。');
+addMsg('bot', '嗨！我是黑糖 🤖 Claude 在工作時我會實況轉播，你也可以跟我聊天。');
 
 // ===== 點機器人 =====
 const POKES = {

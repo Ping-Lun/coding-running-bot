@@ -9,13 +9,13 @@ const damp = (a, b, speed, dt) => lerp(a, b, 1 - Math.exp(-speed * dt));
 
 // ---------- 員工名單 ----------
 export const STAFF = {
-  dou:  { name: '豆豆', role: '主管・台灣黑熊' },
+  dou:  { name: '黑糖', role: '主管・台灣黑熊' },
   hu:   { name: '阿虎', role: '工程師・石虎' },
   lu:   { name: '鹿鹿', role: '資料員・梅花鹿' },
   lin:  { name: '鱗鱗', role: '機房・穿山甲' },
   lan:  { name: '藍藍', role: '外勤・台灣藍鵲' },
 };
-// 每個狀態由誰負責、豆豆站哪裡（x, z）、面向哪裡、擺什麼姿勢
+// 每個狀態由誰負責、黑糖站哪裡（x, z）、面向哪裡、擺什麼姿勢
 const JOBS = {
   idle:       { at: [-2.7, 3.7], look: [-1.2, 9], pose: 'sleep', emote: 'Zzz' },
   thinking:   { at: [0, .6], look: [.6, 9], pose: 'think', emote: '…' },
@@ -157,7 +157,7 @@ const muzzle = (c, m, w = .2, y = .27, z = .43, nose = '#2b1d1b') => {
   put(c.head, new T.TorusGeometry(.045, .011, 6, 14, Math.PI), mat('#4a2f2a'), [0, y - .01, z + w * .74], { r: [0, 0, Math.PI], cast: false }); };
 
 const BUILD = {
-  // 豆豆：台灣黑熊，胸前白 V，橘背心，戴耳機（天線燈會跟著狀態變色）
+  // 黑糖：台灣黑熊，胸前白 V，橘背心，戴耳機（天線燈會跟著狀態變色）
   dou(c, bulb) {
     ears(c, .16, .4, .77, '#8a6a63'); muzzle(c, fur('#e9cfa8'), .22);
     [-1, 1].forEach(s => { cap(c.body, .05, .22, fur('#fff3d8'), [s * .115, .87, .325], { r: [-.42, 0, -s * .8] });
@@ -506,7 +506,7 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
     const gap = now - prev; if (phase === 'idle' && gap < 30) return;      // 待命時降到約 30fps 省電
     if (gap <= 0) return; const dt = Math.min(.05, gap / 1000); prev = now; time += dt; frames++;
     const J = JOBS[phase];
-    // 豆豆走路
+    // 黑糖走路
     const p = dou.root.position, dx = J.at[0] - p.x, dz = J.at[1] - p.z, d = Math.hypot(dx, dz); let face, pose = J.pose;
     if (d > .06) { const st = Math.min(d, dt * (d > 3 ? 5.2 : 3.6)); p.x += dx / d * st; p.z += dz / d * st; face = Math.atan2(dx, dz); pose = 'walk'; } else face = Math.atan2(J.look[0] - p.x, J.look[1] - p.z);
     let da = (face - dou.root.rotation.y) % TAU; if (da > Math.PI) da -= TAU; if (da < -Math.PI) da += TAU; dou.root.rotation.y += da * (1 - Math.exp(-9 * dt));
