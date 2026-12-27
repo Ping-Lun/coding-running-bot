@@ -23,8 +23,7 @@ button{cursor:pointer}
 .labels>*{position:absolute;left:0;top:0;white-space:nowrap}
 .tag{display:flex;align-items:center;gap:6px;background:#fffaf0e6;border-radius:999px;padding:2px 10px;font-size:12px;box-shadow:0 2px 6px #5a3d2b33;transition:background .3s,color .3s}
 .tag b{font-weight:800}
-.tag span{color:var(--muted);display:none}
-.tag.hover span{display:inline}
+.tag span{color:var(--muted)}
 .tag.on{background:var(--accent);color:#fff;font-size:13px;padding:3px 12px}
 .tag.on span{color:#fff}
 .tag.quota{font-weight:700;color:#1f679f}
@@ -164,6 +163,20 @@ button{cursor:pointer}
 .quick button:hover{background:#fff;color:var(--ink)}
 .send{display:flex;gap:8px;padding-bottom:4px}
 .send input{flex:1;min-width:0;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:9px 13px;font-size:14px}
+/* 員工介紹 */
+.staff{border:0;border-radius:24px;background:var(--cream);color:var(--ink);padding:22px 24px 26px;width:min(940px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow-y:auto;box-shadow:0 24px 60px #3b281c66}
+.staff::backdrop{background:#3b281c99}
+.staff-h{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.staff h2{margin:0;font-size:22px;font-weight:900;flex:1}
+.staff ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px 24px}
+.staff li{display:grid;grid-template-columns:104px 1fr;gap:14px;align-items:start}
+.staff img,.staff .noimg{width:104px;height:104px;border-radius:20px;background:#fbe3b8;display:block}
+.staff li.on img{box-shadow:0 0 0 4px var(--accent)}
+.staff li b{font-size:18px;font-weight:900}
+.staff li small{color:var(--muted);font-size:12.5px;margin-left:6px}
+.staff .job{font-size:14px;font-weight:800;color:#3f6a26;margin:1px 0 4px}
+.staff li.on .job::after{content:"正在忙";margin-left:8px;background:var(--accent);color:#fff;border-radius:99px;padding:1px 9px;font-size:11.5px}
+.staff p{margin:0;font-size:13.5px;line-height:1.6;color:var(--muted)}
 /* 指令地圖 */
 .mapview{position:fixed;inset:0;z-index:50;background:#3b281c99;display:none;padding:24px}
 .mapview.show{display:flex}
@@ -175,10 +188,11 @@ button{cursor:pointer}
 .nogl{position:fixed;inset:0 calc(var(--panel) + 32px) 0 0;display:grid;place-content:center;text-align:center;padding:20px;line-height:1.7}
 .nogl a{color:#174f8a;font-weight:800}
 @media (max-width:1280px){.info .opt{display:none}}
-@media (max-width:1060px){:root{--panel:320px}.info{display:none}}
+@media (max-width:1060px){.brand{font-size:14px;padding:0 12px}:root{--panel:320px}.info{display:none}}
 @media (max-width:760px){
   :root{--panel:0px}
-  .top .btn{display:none}
+  .top .btn:not(#openStaff){display:none}
+  .tag span{display:none}
   .steps{right:8px}
   .side{left:10px;right:10px;width:auto;top:56vh;bottom:10px}
   .now{right:16px;bottom:calc(44vh + 10px)}
@@ -200,6 +214,7 @@ button{cursor:pointer}
     <div><small>5 小時用量</small><b id="hu5">–</b></div>
     <div class="opt"><small>7 天用量</small><b id="hu7">–</b></div>
   </div>
+  <button class="btn" id="openStaff" title="看看每位員工負責什麼工作">員工介紹</button>
   <button class="btn" id="openMap" title="打開 Skills 指令地圖">指令地圖</button>
   <button class="btn" id="refreshAll" title="重新抓取任務狀態、用量、天氣和新聞">全部重新整理</button>
 </header>
@@ -243,6 +258,8 @@ button{cursor:pointer}
     <ul class="pts" id="pts"><li class="empty">新聞載入中…</li></ul></div><div><h3>最新頭條</h3><ul class="heads" id="heads"></ul><div class="credit" id="newsCredit"></div></div></section>
 </aside>
 
+<dialog class="staff" id="staff" aria-labelledby="staffT"><div class="staff-h"><h2 id="staffT">員工介紹</h2><button class="btn" id="closeStaff">關閉</button></div><ul id="staffList"></ul></dialog>
+
 <div class="mapview" id="mapView" role="dialog" aria-label="Skills 指令地圖">
   <div class="mapbox"><div class="mapbar"><b>Skills 指令地圖</b><a href="/skills-map" target="_blank" rel="noopener">在新分頁開啟</a><button class="btn" id="closeMap">關閉（Esc）</button></div>
     <iframe id="mapFrame" title="Skills 指令地圖"></iframe></div>
@@ -260,10 +277,10 @@ const $ = id => document.getElementById(id);
 let state = {sessions:[], now:Date.now()}, chosen = null, offset = 0, lastLogKey = '', planKey = '';
 
 // ===== 3D 辦公室（顯示卡不支援時，其他資訊照樣能看）=====
-let office = null;
+let office = null, STAFF = null;
 const inset = () => innerWidth <= 760 ? {right:0, top:190, bottom:innerHeight * .44 + 60}
   : {right: document.body.classList.contains('folded') ? 0 : $('fold').closest('.side').offsetWidth + 16, top: 170, bottom: 60};
-try { const m = await import('/office.js'); office = m.createOffice($('stage'), {inset, onPoke: pokeTalk}); window.__office = office; }
+try { const m = await import('/office.js'); STAFF = m.STAFF; office = m.createOffice($('stage'), {inset, onPoke: pokeTalk}); window.__office = office; }
 catch (e) { console.error(e); const d = document.createElement('div'); d.className = 'nogl'; d.innerHTML = '<p>這台電腦的瀏覽器開不了 3D 畫面。<br>右邊的資訊仍然可以用，也可以改看<a href="/classic">舊版機器人頁面</a>。</p>'; $('stage').append(d); }
 
 const fmt = ms => { ms = Math.max(0, ms); const s = Math.floor(ms/1000), h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
@@ -531,6 +548,16 @@ const say = (text, ms) => office && office.say(text, ms);
 const poke = () => office && office.poke();
 function pokeTalk(k, phase){ const t = TALK[k], list = k === 'dou' ? (t[phase] || t.any) : DUTY[k].includes(phase) ? t.on : phase === 'done' ? ['下班前完成，耶！'] : t.any;
   office.say(list[Math.floor(Math.random() * list.length)], 3500, k); }
+
+// ===== 員工介紹 =====
+let photos = null;
+if (!office) $('openStaff').hidden = true;
+$('openStaff').onclick = () => { photos = photos || office.portraits(); const ul = $('staffList'), busy = office.active(); ul.textContent = '';
+  for (const k in STAFF) { const p = STAFF[k], li = el('li', k === busy ? 'on' : ''), img = el('img'), d = el('div'), h = el('div'); img.src = photos[k]; img.alt = p.name + '的大頭照';
+    h.append(el('b', '', p.name), el('small', '', p.kind)); d.append(h, el('div', 'job', p.job), el('p', '', p.desc)); li.append(img, d); ul.append(li); }
+  $('staff').showModal(); };
+$('closeStaff').onclick = () => $('staff').close();
+$('staff').addEventListener('click', e => { if (e.target === $('staff')) $('staff').close(); });
 
 // ===== 面板 =====
 document.querySelectorAll('.seg [data-p]').forEach(b => b.onclick = () => {

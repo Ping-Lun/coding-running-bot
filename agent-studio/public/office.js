@@ -9,11 +9,12 @@ const damp = (a, b, speed, dt) => lerp(a, b, 1 - Math.exp(-speed * dt));
 
 // ---------- 員工名單 ----------
 export const STAFF = {
-  dou:  { name: '黑糖', role: '主管・台灣黑熊' },
-  hu:   { name: '阿虎', role: '工程師・石虎' },
-  lu:   { name: '鹿鹿', role: '資料員・梅花鹿' },
-  lin:  { name: '鱗鱗', role: '機房・穿山甲' },
-  lan:  { name: '藍藍', role: '外勤・台灣藍鵲' },
+  dou:  { name: '黑糖', kind: '台灣黑熊', job: '主管', desc: '動手前先想清楚、把任務拆成步驟，再拿著資料夾到處盯進度。需要你確認時，他會走到前面跟你揮手。' },
+  hu:   { name: '阿虎', kind: '石虎', job: '寫程式', desc: '新增和修改檔案都找他。他一開工，旁邊就會跳出程式碼螢幕。' },
+  lu:   { name: '鹿鹿', kind: '梅花鹿', job: '找資料', desc: '讀檔案時捧著書，搜尋時拿放大鏡，在書櫃前找你要的內容。' },
+  lin:  { name: '鱗鱗', kind: '穿山甲', job: '跑指令', desc: '顧機房的。執行指令和測試時會拉搖桿，後面的機櫃燈跟著閃。' },
+  lan:  { name: '藍藍', kind: '台灣藍鵲', job: '上網、發布', desc: '上網查資料時轉地球儀，發布或推送成果時發射火箭。' },
+  bots: { name: '小幫手', kind: '三台小機器人', job: '跑腿', desc: '工作太多時，Claude 會派出小幫手分頭處理。平常在右下角充電。' },
 };
 // 每個狀態由誰負責、黑糖站哪裡（x, z）、面向哪裡、擺什麼姿勢
 const JOBS = {
@@ -385,7 +386,7 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
   const home = { hu: [-5.5, .62, .16], lu: [-5.4, -3.5, .12], lin: [5.4, -3.5, -.12], lan: [5.5, .55, -.16] };
   for (const k in cast) { const c = cast[k]; c.key = k; scene.add(c.root); if (home[k]) { c.root.position.set(home[k][0], 0, home[k][1]); c.root.rotation.y = home[k][2]; }
     c.hit = put(c.root, new T.SphereGeometry(.75, 8, 6), new T.MeshBasicMaterial({ visible: false }), [0, 1, 0], { s: [1, 1.5, 1], cast: false }); c.hit.userData.key = k;
-    c.label = document.createElement('div'); c.label.className = 'tag'; c.label.innerHTML = '<b></b><span></span>'; c.label.firstChild.textContent = STAFF[k].name; c.label.lastChild.textContent = STAFF[k].role; labels.append(c.label); }
+    c.label = document.createElement('div'); c.label.className = 'tag'; c.label.innerHTML = '<b></b><span></span>'; c.label.firstChild.textContent = STAFF[k].name; c.label.lastChild.textContent = STAFF[k].job; labels.append(c.label); }
   const dou = cast.dou; dou.root.position.set(...[JOBS.idle.at[0], 0, JOBS.idle.at[1]]);
   const emote = document.createElement('div'); emote.className = 'emote'; labels.append(emote);
   const bubble = document.createElement('div'); bubble.className = 'say'; bubble.setAttribute('role', 'status'); labels.append(bubble);
@@ -490,6 +491,19 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
   function poke(k = 'dou') { cast[k].poke = 1; }
   function say(text, ms = 7000, who = 'dou') { sayWho = who; bubble.textContent = text; bubble.classList.add('show'); sayUntil = performance.now() + ms; }
 
+  // 員工大頭照：把角色暫時搬進小攝影棚拍一張，再放回原位
+  function portraits(px = 320) {
+    const studio = new T.Scene(); studio.background = new T.Color('#fbe3b8'); studio.environment = scene.environment; studio.environmentIntensity = .45;
+    studio.add(new T.HemisphereLight('#fff4dd', '#d9a878', .8)); const key = new T.DirectionalLight('#ffeccb', 2.2); key.position.set(3, 5, 6); studio.add(key);
+    const cam = new T.PerspectiveCamera(24, 1, .1, 50), out = {}, pr = renderer.getPixelRatio();
+    renderer.setPixelRatio(1); renderer.setSize(px, px, false);
+    const shoot = (k, root, y, dist) => { const pos = root.position.clone(), rot = root.rotation.y; studio.add(root); root.position.set(0, 0, 0); root.rotation.y = .16;
+      cam.position.set(0, y + .35, dist); cam.lookAt(0, y, 0); renderer.shadowMap.needsUpdate = true; renderer.render(studio, cam); out[k] = renderer.domElement.toDataURL('image/png'); scene.add(root); root.position.copy(pos); root.rotation.y = rot; };
+    for (const k in cast) { const c = cast[k], cur = c.cur, b = c.blink; c.cur = {}; c.blink = 2; for (const i in c.items) c.items[i].visible = false; animate(c, 'stand', 0, true); c.head.rotation.set(0, 0, 0); shoot(k, c.root, c.root.scale.x + .2, 7.3 * c.root.scale.x / 1.38); c.cur = cur; c.blink = b; }
+    shoot('bots', bots[0].root, .62, 3.4);
+    renderer.setPixelRatio(pr); renderer.setSize(W, H); renderer.render(scene, camera); return out;
+  }
+
   function daylight() { const h = hourNow(), night = h < 5.5 || h >= 18.5; sun.intensity = night ? 1.0 : 2.15; sun.color.set(night ? '#c3cdf5' : h >= 16.8 ? '#ffc890' : '#ffe3b5'); hemi.intensity = night ? .42 : .5; lamps.forEach(l => l.intensity = night ? 7 : 0); scene.background.set(night ? '#4a4258' : '#e9c79a'); sky.redraw(); clock.redraw(); }
   daylight(); setInterval(daylight, 30000);
 
@@ -542,7 +556,7 @@ export function createOffice(stage, { onPoke = () => {}, inset = () => ({ right:
   setState(null); requestAnimationFrame(loop);
 
   return {
-    setState, poke, say, resize: () => resize(false), resetView: () => resize(true),
+    setState, poke, say, portraits, active: () => phase === 'idle' ? null : phase === 'delegating' ? 'bots' : JOBS[phase].who || 'dou', resize: () => resize(false), resetView: () => resize(true),
     setQuota(left) { quota = left == null ? null : Math.max(0, Math.min(100, left)); water.visible = quota !== null; quotaTag.hidden = quota === null; if (quota !== null) { quotaTag.textContent = '額度剩 ' + Math.round(quota) + '%'; waterMat.color.set(quota < 10 ? '#e8605a' : quota < 30 ? '#f2b632' : '#4aa9e6'); waterMat.emissive.copy(waterMat.color); } },
     setWeather(t) { wx = String(t || ''); sky.redraw(); },
     stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, frames, phase, ratio, halfShadow }),
