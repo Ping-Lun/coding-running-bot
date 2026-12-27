@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Studio · AI 辦公室</title>
+<style>
+:root{
+  --cream:#fffaf0; --cream2:#fbefd8; --line:#e6d3b1; --ink:#4b3426; --muted:#7d6653; --faint:#8f7963;
+  --green:#5f8843; --blue:#2f7fd6; --orange:#d96f1e; --accent:#5f8843; --panel:380px;
+  --shadow:0 3px 0 #d9c093, 0 10px 24px #5a3d2b2e;
+  font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#e9c79a;color:var(--ink)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.stage{position:fixed;inset:0;overflow:hidden}
+.stage canvas{display:block;touch-action:none}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.labels>*{position:absolute;left:0;top:0;white-space:nowrap}
+.tag{display:flex;align-items:center;gap:6px;background:#fffaf0e6;border-radius:999px;padding:2px 10px;font-size:12px;box-shadow:0 2px 6px #5a3d2b33;transition:background .3s,color .3s}
+.tag b{font-weight:800}
+.tag span{color:var(--muted);display:none}
+.tag.hover span{display:inline}
+.tag.on{background:var(--accent);color:#fff;font-size:13px;padding:3px 12px}
+.tag.on span{color:#fff}
+.tag.quota{font-weight:700;color:#1f679f}
+.emote{background:#fff;border-radius:18px 18px 18px 5px;padding:4px 14px;font-size:22px;font-weight:900;color:var(--accent);box-shadow:0 4px 12px #5a3d2b33}
+.emote[data-k="!"]{background:var(--orange);color:#fff;padding:4px 18px;font-size:28px}
+.say{background:#fff;padding:10px 16px;border-radius:18px;font-size:15px;line-height:1.5;box-shadow:0 6px 18px #5a3d2b44;opacity:0;transition:opacity .25s;white-space:normal!important;width:max-content;max-width:300px}
+.say.show{opacity:1}
+
+/* 上方：品牌、分頁、狀態列 */
+.hud{position:fixed;z-index:5}
+.top{left:16px;right:16px;top:14px;display:flex;align-items:flex-start;gap:10px;pointer-events:none}
+.top>*{pointer-events:auto}
+.pill{background:var(--cream);border-radius:16px;box-shadow:var(--shadow);display:flex;align-items:center;min-height:46px}
+.brand{font-weight:900;padding:0 16px;gap:10px;font-size:16px;white-space:nowrap}
+.brand i{width:11px;height:11px;border-radius:50%;background:#6fae4a}
+.brand i.off{background:#d9483b}
+.tabs{display:flex;gap:8px;overflow-x:auto;flex:1;min-width:0;padding-bottom:6px;scrollbar-width:none}
+.tab{border:0;background:var(--cream);border-radius:14px;min-height:46px;padding:0 14px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;white-space:nowrap;box-shadow:var(--shadow);color:var(--muted)}
+.tab.on{background:#fff;color:var(--ink);box-shadow:0 3px 0 var(--accent),0 10px 24px #5a3d2b2e}
+.tab b{width:9px;height:9px;border-radius:50%}
+.tab-x{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;margin-right:-6px;color:var(--faint)}
+.tab-x:hover{background:#d9483b22;color:#b3352a}
+.info{padding:0 4px}
+.info>div{padding:5px 14px;line-height:1.25;white-space:nowrap;border-left:1px solid var(--line)}
+.info>div:first-child{border:0}
+.info small{display:block;font-size:11px;color:var(--muted)}
+.info b{font-size:15px;font-variant-numeric:tabular-nums}
+.btn{border:0;background:var(--cream);border-radius:14px;min-height:46px;padding:0 14px;font-size:13px;font-weight:800;white-space:nowrap;box-shadow:var(--shadow)}
+.btn:hover{background:#fff}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #d9c093}
+.btn:disabled{opacity:.6;cursor:default}
+.btn.blue{background:var(--blue);color:#fff;box-shadow:0 3px 0 #1f5fa6}
+
+/* 工單：一個步驟一張 */
+.steps{list-style:none;margin:0;padding:2px 4px 12px;left:12px;right:calc(var(--panel) + 28px);top:74px;display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}
+.steps li{flex:0 0 168px;background:var(--cream);border-radius:14px;box-shadow:var(--shadow);padding:9px 12px 10px;font-size:13px;line-height:1.4;display:flex;flex-direction:column;gap:5px;animation:drop .4s cubic-bezier(.3,1.5,.5,1) backwards}
+.steps .hd{display:flex;align-items:center;justify-content:space-between;font-weight:900;font-size:13px}
+.steps .st{font-size:11px;font-weight:800;border-radius:999px;padding:1px 9px;background:#eadfca;color:var(--muted)}
+.steps .txt{flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.8em}
+.steps time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;min-height:1.4em}
+.steps .gauge{height:6px;border-radius:9px;background:#eadfca;overflow:hidden}
+.steps .gauge i{display:block;height:100%;width:0;border-radius:9px;background:var(--accent);transition:width .6s}
+.steps li.completed{background:#f3ecd9;color:var(--muted)}
+.steps li.completed .st{background:var(--green);color:#fff}
+.steps li.completed .gauge i{width:100%;background:var(--green)}
+.steps li.in_progress{background:#fff;box-shadow:0 0 0 3px var(--accent),var(--shadow);font-weight:700}
+.steps li.in_progress .st{background:var(--accent);color:#fff}
+.steps li.empty{flex-basis:auto;font-weight:700;color:var(--muted)}
+@keyframes drop{from{opacity:0;transform:translateY(-16px)}}
+
+/* 下方：現在在做什麼 */
+.now{left:16px;right:calc(var(--panel) + 32px);bottom:18px;display:flex;justify-content:center;pointer-events:none}
+.now>div{pointer-events:auto;background:var(--cream);border-radius:20px;box-shadow:var(--shadow);padding:10px 20px 10px 12px;display:flex;align-items:center;gap:14px;max-width:min(760px,100%);min-width:0}
+.badge{background:var(--accent);color:#fff;font-weight:900;font-size:14px;border-radius:12px;padding:8px 14px;white-space:nowrap;transition:background .4s}
+.action{font-size:18px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.timer{font-variant-numeric:tabular-nums;color:var(--muted);font-size:15px}
+.stale{left:16px;right:calc(var(--panel) + 32px);bottom:86px;text-align:center;font-size:13px;font-weight:700;display:none;pointer-events:none}
+.stale.show{display:block}
+.stale span{background:#fff0cf;color:#7a4a08;border-radius:12px;padding:6px 14px;display:inline-block}
+
+/* 右側面板 */
+.side{right:16px;top:74px;bottom:18px;width:var(--panel);display:flex;flex-direction:column;background:var(--cream);border-radius:22px;box-shadow:var(--shadow);overflow:hidden}
+.seg{display:flex;gap:4px;padding:10px 10px 8px;background:var(--cream2)}
+.seg button{flex:1;border:0;background:none;border-radius:12px;min-height:38px;font-size:14px;font-weight:800;color:var(--muted)}
+.seg button:hover{background:#fff8}
+.seg button[aria-selected=true]{background:var(--green);color:#fff}
+.seg .fold{flex:0 0 38px;font-size:16px}
+.pane{flex:1;min-height:0;overflow-y:auto;padding:16px 18px 18px;display:none;flex-direction:column;gap:18px;scrollbar-width:thin;scrollbar-color:#d9c093 transparent}
+.pane.on{display:flex}
+.pane h3{margin:0 0 8px;font-size:15px;font-weight:900;display:flex;align-items:baseline;gap:8px}
+.pane h3 .more{margin-left:auto;font-weight:500;font-size:12px;color:var(--muted)}
+.ghost{border:0;background:none;color:#1f67b3;font-size:12px;font-weight:700;padding:4px}
+.unfold{right:16px;top:74px;display:none}
+.folded{--panel:0px}
+.folded .side{display:none}
+.folded .unfold{display:block}
+.folded .steps{right:140px}
+.task{font-size:15px;line-height:1.55;word-break:break-word;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.intro{color:var(--muted);font-size:13px;margin-top:6px;line-height:1.5}
+.prog{display:flex;justify-content:space-between;font-size:14px;font-weight:700}
+.bar{height:12px;border-radius:99px;background:#eadfca;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .6s cubic-bezier(.2,.8,.2,1),background .4s}
+.eta{font-size:12.5px;color:var(--muted);margin:0}
+.count{font-size:13px;color:var(--muted);margin:6px 0 0}
+.count b{color:var(--ink);font-variant-numeric:tabular-nums}
+.usage{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ring{display:flex;gap:10px;align-items:center}
+.ring svg{width:50px;height:50px;flex:none;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:8}
+.ring .track{stroke:#eadfca}
+.ring .val{stroke-linecap:round;transition:stroke-dashoffset .8s,stroke .4s}
+.ring b{font-size:19px;font-variant-numeric:tabular-nums;display:block;line-height:1.2}
+.ring span{font-size:11.5px;color:var(--muted);display:block;line-height:1.4}
+.note,.credit{font-size:11.5px;color:var(--faint);margin-top:8px;line-height:1.5}
+.log{list-style:none;margin:0;padding:0}
+.log li{display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:center;font-size:13px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.log li b{width:9px;height:9px;border-radius:50%}
+.log li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log li time{color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);font-size:14px}
+/* 天氣 */
+.wx{display:flex;flex-direction:column;gap:20px}
+.city+.city{border-top:1px solid var(--line);padding-top:18px}
+.city-top{display:flex;align-items:center;gap:12px}
+.city-ico{font-size:36px;line-height:1;width:44px;text-align:center}
+.city-main{flex:1;min-width:0}
+.city-name{font-size:13px;color:var(--muted)}
+.city-temp{font-size:26px;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums}
+.city-temp small{font-size:13px;font-weight:500;color:var(--muted);margin-left:6px}
+.city-wx{font-size:13px}
+.city-pop{text-align:right;white-space:nowrap}
+.city-pop b{font-size:22px;color:#1f67b3;display:block;line-height:1.2}
+.city-pop span{font-size:12px;color:var(--muted)}
+.periods{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.per{font-size:12px;color:var(--muted);line-height:1.6}
+.per b{color:var(--ink);font-size:13px}
+.popbar{height:6px;border-radius:99px;background:#eadfca;margin-top:4px;overflow:hidden}
+.popbar i{display:block;height:100%;background:#4a94dc;border-radius:99px}
+/* 新聞 */
+.pts,.heads{list-style:none;margin:0;padding:0}
+.pts li{padding:0 0 14px}
+.pts b{font-size:14.5px;display:block;line-height:1.5}
+.pts p{margin:3px 0 4px;font-size:13px;color:var(--muted);line-height:1.6}
+.src{font-size:12px;color:var(--faint);display:block;line-height:1.6}
+.src a,.heads a{color:#1f67b3;text-decoration:none}
+.src a:hover,.heads a:hover{text-decoration:underline}
+.heads li{padding:9px 0;border-top:1px dashed var(--line);font-size:13.5px;line-height:1.5}
+/* 聊天 */
+#p-chat{overflow:hidden;gap:10px}
+.msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;min-height:0}
+.msg{max-width:86%;padding:9px 13px;border-radius:16px;font-size:14px;line-height:1.55;word-break:break-word}
+.msg.bot{background:var(--cream2);align-self:flex-start;border-bottom-left-radius:5px}
+.msg.me{background:var(--green);color:#fff;align-self:flex-end;border-bottom-right-radius:5px}
+.msg.typing{color:var(--muted)}
+.quick{display:flex;gap:6px;flex-wrap:wrap}
+.quick button{border:1.5px solid var(--line);background:none;color:var(--muted);border-radius:999px;padding:5px 11px;font-size:12.5px}
+.quick button:hover{background:#fff;color:var(--ink)}
+.send{display:flex;gap:8px;padding-bottom:4px}
+.send input{flex:1;min-width:0;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:9px 13px;font-size:14px}
+/* 指令地圖 */
+.mapview{position:fixed;inset:0;z-index:50;background:#3b281c99;display:none;padding:24px}
+.mapview.show{display:flex}
+.mapbox{flex:1;display:flex;flex-direction:column;background:var(--cream);border-radius:20px;overflow:hidden}
+.mapbar{display:flex;align-items:center;gap:14px;padding:10px 16px}
+.mapbar b{flex:1}
+.mapbar a{color:#1f67b3;font-size:13px}
+.mapbox iframe{flex:1;border:0;width:100%;background:#fff}
+.nogl{position:fixed;inset:0 calc(var(--panel) + 32px) 0 0;display:grid;place-content:center;text-align:center;padding:20px;line-height:1.7}
+.nogl a{color:#174f8a;font-weight:800}
+@media (max-width:1280px){.info .opt{display:none}}
+@media (max-width:1060px){:root{--panel:320px}.info{display:none}}
+@media (max-width:760px){
+  :root{--panel:0px}
+  .top .btn{display:none}
+  .steps{right:8px}
+  .side{left:10px;right:10px;width:auto;top:56vh;bottom:10px}
+  .now{right:16px;bottom:calc(44vh + 10px)}
+  .stale{right:16px;bottom:calc(44vh + 74px)}
+  .seg .fold{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage"></div>
+
+<header class="hud top">
+  <div class="pill brand"><i id="conn"></i>Agent Studio</div>
+  <nav class="tabs" id="tabs" aria-label="工作階段"></nav>
+  <div class="pill info">
+    <div><small id="date"></small><b id="clock">--:--</b></div>
+    <div class="opt"><small id="wxCity">天氣</small><b id="wxNow">–</b></div>
+    <div><small>5 小時用量</small><b id="hu5">–</b></div>
+    <div class="opt"><small>7 天用量</small><b id="hu7">–</b></div>
+  </div>
+  <button class="btn" id="openMap" title="打開 Skills 指令地圖">指令地圖</button>
+  <button class="btn" id="refreshAll" title="重新抓取任務狀態、用量、天氣和新聞">全部重新整理</button>
+</header>
+
+<ol class="hud steps" id="steps" aria-label="任務步驟"></ol>
+<div class="hud stale" id="stale"><span></span></div>
+<div class="hud now"><div><span class="badge" id="badge">待命</span><span class="action" id="action">等你丟任務過來</span><span class="timer" id="timer">00:00</span></div></div>
+
+<button class="btn hud unfold" id="unfold">打開面板</button>
+<aside class="hud side">
+  <div class="seg" role="tablist">
+    <button role="tab" data-p="task" aria-selected="true">任務</button><button role="tab" data-p="chat" aria-selected="false">聊天</button>
+    <button role="tab" data-p="wx" aria-selected="false">天氣</button><button role="tab" data-p="news" aria-selected="false">新聞</button>
+    <button class="fold" id="fold" title="收起面板" aria-label="收起面板">✕</button>
+  </div>
+  <section class="pane on" id="p-task">
+    <div><h3>目前任務</h3>
+      <div class="task" id="task">還沒有任務。在 Claude Code 丟一個任務給我，辦公室就會動起來。</div><div class="intro" id="intro"></div></div>
+    <div><div class="prog"><span id="progText">還沒有拆步驟</span><span id="progPct"></span></div><div class="bar"><i id="progBar"></i></div>
+      <p class="eta" id="eta"></p><p class="count">用過 <b id="sTools">0</b> 次工具，改過 <b id="sFiles">0</b> 個檔案</p></div>
+    <div><h3>Claude 用量 <span class="more" id="usageAge"></span></h3>
+      <div class="usage">
+        <div class="ring"><svg viewBox="0 0 60 60"><circle class="track" cx="30" cy="30" r="25"/><circle class="val" id="r5" cx="30" cy="30" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><div><b id="u5">–</b><span>5 小時額度</span></div></div>
+        <div class="ring"><svg viewBox="0 0 60 60"><circle class="track" cx="30" cy="30" r="25"/><circle class="val" id="r7" cx="30" cy="30" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><div><b id="u7">–</b><span>7 天額度</span></div></div>
+        <span class="note" style="margin:0" id="u5r"></span><span class="note" style="margin:0" id="u7r"></span>
+      </div><div class="note" id="usageNote"></div></div>
+    <div><h3>動作紀錄</h3><ul class="log" id="log"></ul></div>
+  </section>
+  <section class="pane" id="p-chat">
+    <h3>跟豆豆聊天 <span class="more" id="chatMode"></span></h3>
+    <div class="msgs" id="msgs"></div>
+    <div class="quick">
+      <button data-q="你現在在忙什麼？">在忙什麼？</button><button data-q="我的 Claude 用量還剩多少？">用量還剩多少？</button>
+      <button data-q="今天天氣如何？要帶傘嗎？">要帶傘嗎？</button><button data-q="講個笑話">講個笑話</button><button data-q="我好累，鼓勵我一下">鼓勵我一下</button>
+    </div>
+    <form class="send" id="sendForm"><input id="chatIn" maxlength="500" placeholder="跟豆豆說點什麼…" aria-label="訊息" autocomplete="off"><button class="btn blue" id="sendBtn">送出</button></form>
+  </section>
+  <section class="pane" id="p-wx"><div><h3>天氣 <span class="more"><button class="ghost" id="wxRefresh">重新整理</button></span></h3>
+    <div class="wx" id="wx"><div class="empty">天氣載入中…</div></div><div class="credit" id="wxCredit"></div></div></section>
+  <section class="pane" id="p-news"><div><h3><span id="ptsTitle">今日焦點</span> <span class="more"><button class="ghost" id="newsRefresh">重新整理</button></span></h3>
+    <ul class="pts" id="pts"><li class="empty">新聞載入中…</li></ul></div><div><h3>最新頭條</h3><ul class="heads" id="heads"></ul><div class="credit" id="newsCredit"></div></div></section>
+</aside>
+
+<div class="mapview" id="mapView" role="dialog" aria-label="Skills 指令地圖">
+  <div class="mapbox"><div class="mapbar"><b>Skills 指令地圖</b><a href="/skills-map" target="_blank" rel="noopener">在新分頁開啟</a><button class="btn" id="closeMap">關閉（Esc）</button></div>
+    <iframe id="mapFrame" title="Skills 指令地圖"></iframe></div>
+</div>
+
+<script type="module">
+const PHASES = {
+  idle:{name:'待命',color:'#7d6b5a'}, thinking:{name:'思考中',color:'#7a5cc9'}, reading:{name:'閱讀中',color:'#2f74c8'},
+  editing:{name:'寫程式',color:'#22855b'}, running:{name:'執行中',color:'#a86a00'}, searching:{name:'搜尋中',color:'#0f7f92'},
+  web:{name:'上網查',color:'#1f79ad'}, planning:{name:'規劃中',color:'#c03d80'}, delegating:{name:'派小幫手',color:'#c2571a'},
+  waiting:{name:'等你確認',color:'#cf4a22'}, publishing:{name:'發布中',color:'#9445c2'}, done:{name:'完成',color:'#4c8330'},
+  working:{name:'工作中',color:'#5d6f80'}, task:{name:'新任務',color:'#7d6b5a'},
+};
+const $ = id => document.getElementById(id);
+let state = {sessions:[], now:Date.now()}, chosen = null, offset = 0, lastLogKey = '', planKey = '';
+
+// ===== 3D 辦公室（顯示卡不支援時，其他資訊照樣能看）=====
+let office = null;
+const inset = () => innerWidth <= 760 ? {right:0, top:190, bottom:innerHeight * .44 + 60}
+  : {right: document.body.classList.contains('folded') ? 0 : $('fold').closest('.side').offsetWidth + 16, top: 170, bottom: 60};
+try { const m = await import('/office.js'); office = m.createOffice($('stage'), {inset, onPoke: pokeTalk}); window.__office = office; }
+catch (e) { console.error(e); const d = document.createElement('div'); d.className = 'nogl'; d.innerHTML = '<p>這台電腦的瀏覽器開不了 3D 畫面。<br>右邊的資訊仍然可以用，也可以改看<a href="/classic">舊版機器人頁面</a>。</p>'; $('stage').append(d); }
+
+const fmt = ms => { ms = Math.max(0, ms); const s = Math.floor(ms/1000), h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+  return (h ? h + ':' : '') + String(m).padStart(2,'0') + ':' + String(x).padStart(2,'0'); };
+const ago = t => { const s = Math.round((Date.now() + offset - t)/1000); return s < 60 ? s + ' 秒前' : s < 3600 ? Math.floor(s/60) + ' 分前' : Math.floor(s/3600) + ' 小時前'; };
+
+function current(){ return state.sessions.find(s => s.id === chosen) || state.sessions[0]; }
+
+function renderTabs(){
+  const tabs = $('tabs'); tabs.textContent = '';
+  if (state.sessions.length < 2) return;
+  state.sessions.slice(0, 6).forEach(s => {
+    const b = document.createElement('button'); b.className = 'tab' + (s === current() ? ' on' : '');
+    const d = document.createElement('b'); d.style.background = (PHASES[s.phase]||PHASES.working).color;
+    b.append(d, document.createTextNode(s.project || '工作階段'));
+    const x = document.createElement('span'); x.className = 'tab-x'; x.textContent = '✕';
+    x.title = '關閉這個分頁'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', '關閉 ' + (s.project || '工作階段'));
+    x.onclick = e => { e.stopPropagation(); closeSession(s.id); };
+    b.append(x);
+    b.onclick = () => { chosen = s.id; lastLogKey = ''; render(); };
+    tabs.append(b);
+  });
+}
+
+async function closeSession(id){
+  state.sessions = state.sessions.filter(s => s.id !== id);
+  if (chosen === id) { chosen = null; lastLogKey = ''; }
+  render();
+  try { await fetch('/api/session/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id})}); } catch {}
+}
+
+function render(){
+  renderTabs();
+  const s = current(), phase = s ? s.phase : 'idle', P = PHASES[phase] || PHASES.working;
+  document.documentElement.style.setProperty('--accent', P.color);
+  $('badge').textContent = P.name; $('action').textContent = s ? s.action : '等你丟任務過來'; $('action').title = $('action').textContent;
+  office && office.setState(s || null, P.color);
+  document.title = (s && phase !== 'idle' ? P.name + ' · ' : '') + 'AI 辦公室';
+  $('task').textContent = (s && s.task) || '還沒有任務。在 Claude Code 丟一個任務給我，辦公室就會動起來。';
+  $('intro').textContent = (s && s.intro) || '';
+  $('sTools').textContent = (s && s.tools) || 0; $('sFiles').textContent = ((s && s.files) || []).length;
+
+  const plan = (s && s.plan) || [], done = plan.filter(p => p.status === 'completed').length;
+  $('progText').textContent = !plan.length ? '還沒有拆步驟' : done === plan.length ? '全部完成' : '第 ' + (done + 1) + ' 步，共 ' + plan.length + ' 步';
+  const pct = plan.length ? Math.round(done / plan.length * 100) : (phase === 'done' ? 100 : 0);
+  $('progPct').textContent = plan.length ? pct + '%' : ''; $('progBar').style.width = pct + '%';
+  if (!plan.length) $('eta').textContent = '';
+  // 工單只在內容真的變了才重畫，不然每 0.7 秒會閃一次
+  const pk = JSON.stringify([s && s.id, plan.map(p => p.content)]);
+  const ul = $('steps');
+  if (pk !== planKey) { planKey = pk; ul.textContent = '';
+    if (!plan.length) ul.append(el('li', 'empty', '拆好的步驟會變成工單掛在這裡'));
+    plan.forEach((p, i) => { const li = el('li'); li.style.animationDelay = i * .05 + 's'; const hd = el('div', 'hd'); hd.append(el('span', '', '#' + String(i + 1).padStart(2, '0')), el('span', 'st'));
+      const t = el('div', 'txt', p.content); t.title = p.content; const g = el('div', 'gauge'); g.append(el('i')); li.append(hd, t, g, el('time')); ul.append(li); }); }
+  plan.forEach((p, i) => { const li = ul.children[i]; if (li.className === p.status) return; li.className = p.status;
+    li.querySelector('.st').textContent = {completed:'完成', in_progress:'進行中'}[p.status] || '排隊中';
+    if (p.status === 'in_progress') ul.scrollTo({left: li.offsetLeft - 190, behavior: 'smooth'}); });
+
+  const logs = ((s && s.log) || []).slice().reverse(), key = (s && s.id) + ':' + logs.length + ':' + (logs[0] && logs[0].t);
+  if (key !== lastLogKey) { lastLogKey = key; const L = $('log'); L.textContent = '';
+    if (!logs.length) L.append(el('div', 'empty', '還沒有動作'));
+    logs.forEach(e => { const li = el('li'), b = el('b'); b.style.background = (PHASES[e.phase]||PHASES.working).color;
+      const sp = el('span', '', e.text); sp.title = e.text; const tm = el('time', '', ago(e.t)); tm.dataset.t = e.t; li.append(b, sp, tm); L.append(li); }); }
+  if (!s) $('timer').textContent = '';
+  tick();
+}
+
+// 「約 2 分」這種粗略寫法，給預估用；dur 是實際時間
+const dur = ms => { const x = Math.round(ms/1000); return x < 60 ? x + ' 秒' : x < 3600 ? Math.floor(x/60) + ' 分' + (x%60 ? ' ' + x%60 + ' 秒' : '') : Math.floor(x/3600) + ' 小時 ' + Math.floor(x%3600/60) + ' 分'; };
+const about = ms => { const x = ms/1000; return '約 ' + (x < 55 ? Math.max(5, Math.round(x/5)*5) + ' 秒' : x < 3600 ? Math.max(1, Math.round(x/60)) + ' 分' : (x/3600).toFixed(1) + ' 小時'); };
+function drawStepTimes(s, now){
+  const plan = s.plan || [], els = document.querySelectorAll('#steps li time');
+  let rest = 0, known = false;
+  plan.forEach((p, i) => {
+    const spent = (p.ms || 0) + (p.runAt ? Math.max(0, now - p.runAt) : 0), el = els[i]; if (!el) return;
+    if (p.status === 'completed') { el.parentNode.querySelector('.gauge i').style.width = ''; el.textContent = spent >= 1000 ? dur(spent) : ''; el.title = '實際花的時間'; return; }
+    if (p.est) { known = true; rest += Math.max(0, p.est - spent); }
+    if (p.status === 'in_progress') { el.parentNode.querySelector('.gauge i').style.width = (p.est ? Math.min(95, spent / p.est * 100) : 50) + '%'; el.textContent = dur(spent) + (p.est ? ' / ' + about(p.est) : ''); el.title = '已經花的時間 / 預估時間'; }
+    else { el.textContent = p.est ? about(p.est) : ''; el.title = '用過往同類步驟估的時間'; }
+  });
+  $('eta').textContent = !known ? '' : rest >= 1000 ? '預估還要' + about(rest) : '比預估的久一點';
+}
+
+function tick(){
+  const s = current(); const now = Date.now() + offset;
+  document.querySelectorAll('#log time').forEach(t => t.textContent = ago(+t.dataset.t));
+  if (!s) return;
+  const end = (s.phase === 'done' || s.phase === 'idle') ? s.updatedAt : now;
+  $('timer').textContent = fmt(end - (s.taskStartedAt || s.startedAt));
+  drawStepTimes(s, now);
+  const quiet = now - s.updatedAt;
+  const st = $('stale');
+  if (!['done','idle','waiting'].includes(s.phase) && quiet > 3 * 60 * 1000) {
+    st.firstChild.textContent = '已經 ' + Math.floor(quiet/60000) + ' 分鐘沒有新動作：可能在跑長指令、想很久，或在等額度恢復';
+    st.classList.add('show');
+  } else st.classList.remove('show');
+}
+
+async function poll(){
+  try {
+    const r = await fetch('/api/state', {cache:'no-store'});
+    const j = await r.json(); state = j; offset = j.now - Date.now();
+    $('conn').classList.remove('off'); render();
+  } catch { $('conn').classList.add('off'); }
+}
+
+// ===== 時鐘 =====
+function clock(){ const d = new Date();
+  $('clock').textContent = d.toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
+  $('date').textContent = d.toLocaleDateString('zh-TW', {year:'numeric', month:'long', day:'numeric', weekday:'long'}); }
+clock(); setInterval(clock, 1000);
+
+const hm = t => new Date(t).toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit', hour12:false});
+const dt = t => { const d = new Date(t), today = new Date();
+  const same = d.toDateString() === today.toDateString();
+  return (same ? '今天 ' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + hm(t); };
+const left = ms => { if (ms <= 0) return '即將'; const m = Math.round(ms / 60000); if (m < 60) return m + ' 分後';
+  const h = Math.floor(m / 60); if (h < 48) return h + ' 小時 ' + (m % 60) + ' 分後'; return Math.round(h / 24) + ' 天後'; };
+
+// ===== 用量 =====
+let usage = null;
+function ringColor(p){ return p >= 90 ? '#d9483b' : p >= 70 ? '#e5a21f' : '#6fae4a'; }
+function drawUsage(){
+  const u = usage && usage.usage;
+  const set = (k, ring, val, rs) => {
+    const w = u && u[k];
+    if (!w) { $(val).textContent = '–'; $(rs).textContent = '還沒有資料'; $(ring).style.strokeDashoffset = 157; $(ring).style.stroke = 'transparent'; return; }
+    const p = Math.max(0, Math.min(100, w.pct));
+    $(val).textContent = $(val === 'u5' ? 'hu5' : 'hu7').textContent = Math.round(p) + '%';
+    $(ring).style.strokeDashoffset = 157 * (1 - p / 100); $(ring).style.stroke = ringColor(p);
+    $(rs).textContent = w.resetsAt ? dt(w.resetsAt) + ' 重置（' + left(w.resetsAt - Date.now()) + '）' : (w.reset ? '已重置' : '');
+  };
+  set('fiveHour', 'r5', 'u5', 'u5r'); set('sevenDay', 'r7', 'u7', 'u7r');
+  office && office.setQuota(u && u.fiveHour ? 100 - u.fiveHour.pct : null);
+  $('usageAge').textContent = u ? '更新於 ' + ago(u.updatedAt) : '';
+  $('usageNote').textContent = u ? '你每次丟任務給 Claude 時會自動更新（最多 10 分鐘更新一次）。'
+    : '還沒拿到用量。丟一個任務給 Claude，這裡就會出現 5 小時與 7 天額度和重置時間。';
+}
+async function pollUsage(){ try { usage = await (await fetch('/api/usage', {cache:'no-store'})).json(); $('chatMode').textContent = usage.ai ? 'AI 模式' : '離線模式'; } catch {} drawUsage(); }
+pollUsage(); setInterval(pollUsage, 15000); setInterval(drawUsage, 30000);
+
+// ===== 天氣 =====
+const wxIcon = (t, code) => { t = String(t || '');
+  if (/雷/.test(t)) return '⛈️'; if (/雪/.test(t)) return '🌨️'; if (/雨/.test(t)) return '🌧️'; if (/霧/.test(t)) return '🌫️';
+  if (/晴/.test(t) && /雲/.test(t)) return '🌤️'; if (/晴/.test(t)) return '☀️'; if (/陰/.test(t)) return '☁️'; if (/雲/.test(t)) return '⛅'; return '🌡️'; };
+const perLabel = (start) => { const d = new Date(start), h = d.getHours(), today = new Date();
+  const tmr = new Date(); tmr.setDate(today.getDate() + 1);
+  const day = d.toDateString() === today.toDateString() ? '今天' : d.toDateString() === tmr.toDateString() ? '明天' : (d.getMonth() + 1) + '/' + d.getDate();
+  return day + (h >= 18 ? '晚上' : h >= 6 ? '白天' : '凌晨'); };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+function drawWeather(w){
+  const box = $('wx'); box.textContent = '';
+  const c0 = (w.cities || [])[0], q0 = c0 && c0.periods[0];
+  if (c0) { const t = c0.now && c0.now.temp !== null ? Math.round(c0.now.temp) + '°C' : q0 && q0.minT != null ? q0.minT + '–' + q0.maxT + '°C' : '–';
+    const sky = (c0.now && c0.now.weather) || (q0 && q0.wx) || ''; $('wxCity').textContent = c0.name; $('wxNow').textContent = wxIcon(sky) + ' ' + t; office && office.setWeather(sky); }
+  if (w.error === 'no-key' || w.error === 'bad-key') {
+    box.append(el('div', 'empty', w.error === 'no-key' ? '還沒設定氣象署金鑰。到 opendata.cwa.gov.tw 註冊會員取得授權碼，放進 config.json 的 "cwaApiKey"。' : '氣象署金鑰不正確，請檢查 config.json 的 "cwaApiKey"。'));
+    $('wxCredit').textContent = ''; return; }
+  if (w.error && !(w.cities || []).length) { box.append(el('div', 'empty', w.error)); return; }
+  (w.cities || []).forEach(c => {
+    const p = c.periods[0] || {};
+    const card = el('div', 'city'); const top = el('div', 'city-top');
+    top.append(el('div', 'city-ico', wxIcon((c.now && c.now.weather) || p.wx)));
+    const m = el('div', 'city-main'); m.append(el('div', 'city-name', c.name + (c.now && c.now.station ? '・' + c.now.station + '測站' : '')));
+    const t = el('div', 'city-temp', c.now && c.now.temp !== null ? Math.round(c.now.temp) + '°C' : (p.minT != null ? p.minT + '–' + p.maxT + '°C' : '–'));
+    if (c.now && c.now.temp !== null && p.minT != null) t.append(el('small', '', p.minT + '–' + p.maxT + '°C'));
+    m.append(t, el('div', 'city-wx', p.wx || (c.missing ? '找不到這個縣市' : '')));
+    const pop = el('div', 'city-pop'); pop.append(el('b', '', p.pop != null ? p.pop + '%' : '–'), el('span', '', '降雨機率'));
+    top.append(m, pop); card.append(top);
+    const ps = el('div', 'periods');
+    c.periods.slice(0, 3).forEach(q => { const d = el('div', 'per'); d.append(el('b', '', perLabel(q.start)), el('div', '', wxIcon(q.wx) + ' ' + (q.minT ?? '?') + '–' + (q.maxT ?? '?') + '°C'),
+      el('div', '', '☔ ' + (q.pop ?? '?') + '%'));
+      const bar = el('div', 'popbar'); const i = el('i'); i.style.width = (q.pop || 0) + '%'; bar.append(i); d.append(bar); ps.append(d); });
+    card.append(ps); box.append(card);
+  });
+  const obs = (w.cities || []).map(c => c.now && c.now.time).filter(Boolean)[0];
+  $('wxCredit').textContent = '資料來源：中央氣象署開放資料' + (obs ? '　觀測時間 ' + dt(obs) : '') + '　更新於 ' + dt(w.fetchedAt);
+}
+async function pollWeather(){ try { drawWeather(await (await fetch('/api/weather', {cache:'no-store'})).json()); } catch {} }
+$('wxRefresh').onclick = async () => { const b = $('wxRefresh'); b.disabled = true; b.textContent = '更新中…';
+  try { drawWeather(await (await fetch('/api/weather/refresh', {method:'POST'})).json()); } catch {} b.disabled = false; b.textContent = '重新整理'; };
+pollWeather(); setInterval(pollWeather, 10 * 60 * 1000);
+
+// ===== 指令地圖 =====
+function openMap(){ const f = $('mapFrame'); if (!f.src) f.src = '/skills-map'; $('mapView').classList.add('show'); }
+function closeMap(){ $('mapView').classList.remove('show'); }
+$('openMap').onclick = openMap; $('closeMap').onclick = closeMap;
+$('mapView').addEventListener('click', e => { if (e.target.id === 'mapView') closeMap(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('mapView').classList.contains('show')) closeMap(); });
+
+// ===== 全部重新整理 =====
+$('refreshAll').onclick = async () => {
+  const b = $('refreshAll'); b.disabled = true; b.textContent = '更新中…';
+  const post = u => fetch(u, {method:'POST'}).then(r => r.json());
+  await Promise.allSettled([
+    poll(), pollUsage(),
+    post('/api/weather/refresh').then(drawWeather),
+    post('/api/news/refresh').then(drawNews),
+  ]);
+  b.disabled = false; b.textContent = '已更新';
+  say('全部更新好了！', 2500); poke();
+  setTimeout(() => { b.textContent = '全部重新整理'; }, 2000);
+};
+
+// ===== 新聞 =====
+const safeLink = (a, url) => { if (/^https:\/\//.test(url)) { a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; } };
+function srcLine(r, withTitle){
+  const s = document.createElement('span'); s.className = 'src';
+  if (withTitle) { const a = document.createElement('a'); safeLink(a, r.link); a.textContent = r.title; s.append(a, document.createTextNode('　')); }
+  s.append(document.createTextNode('出處：' + (r.source || '未知') + (r.time ? '｜' + dt(r.time) : '')));
+  if (!withTitle) { s.append(document.createTextNode('｜')); const a = document.createElement('a'); safeLink(a, r.link); a.textContent = '看原文 ↗'; s.append(a); }
+  return s;
+}
+function drawNews(n){
+  const pts = $('pts'); pts.textContent = '';
+  const sm = n.summary;
+  $('ptsTitle').textContent = sm && sm.kind === 'ai' ? '今日重點（AI 摘要）' : '今日焦點';
+  if (!sm || !sm.points || !sm.points.length) { const li = document.createElement('li'); li.className = 'empty'; li.style.display = 'block';
+    li.textContent = n.error || (n.loading ? '新聞載入中…' : '還沒有新聞'); pts.append(li); }
+  else sm.points.forEach(p => { const li = document.createElement('li'); const d = document.createElement('div');
+    const b = document.createElement('b'); b.textContent = p.headline; d.append(b);
+    if (p.summary) { const q = document.createElement('p'); q.textContent = p.summary; d.append(q); }
+    p.refs.forEach(r => d.append(srcLine(r, sm.kind === 'ai')));
+    li.append(d); pts.append(li); });
+  const hs = $('heads'); hs.textContent = '';
+  (n.items || []).slice(0, 6).forEach(i => { const li = document.createElement('li'); const a = document.createElement('a');
+    safeLink(a, i.link); a.textContent = i.title; li.append(a, srcLine({source: i.source, time: i.time}, true));
+    li.lastChild.textContent = '出處：' + i.source + (i.time ? '｜' + dt(i.time) : ''); hs.append(li); });
+  $('newsCredit').textContent = (n.fetchedAt ? '頭條更新於 ' + dt(n.fetchedAt) + '　' : '') + '來源：Google 新聞焦點、中央社、BBC 中文' + (n.summaryError ? '　（' + n.summaryError + '）' : '');
+}
+async function pollNews(){ try { const n = await (await fetch('/api/news', {cache:'no-store'})).json(); drawNews(n); if (n.loading) setTimeout(pollNews, 4000); } catch {} }
+$('newsRefresh').onclick = async () => { const b = $('newsRefresh'); b.disabled = true; b.textContent = '更新中…';
+  try { drawNews(await (await fetch('/api/news/refresh', {method:'POST'})).json()); } catch {} b.disabled = false; b.textContent = '重新整理'; };
+pollNews(); setInterval(pollNews, 10 * 60 * 1000);
+// ===== 聊天 =====
+const chatHist = [];
+function addMsg(role, text){ const d = document.createElement('div'); d.className = 'msg ' + role; d.textContent = text;
+  $('msgs').append(d); $('msgs').scrollTop = 1e9; return d; }
+async function sendChat(text){
+  text = String(text || '').trim(); if (!text) return;
+  addMsg('me', text); chatHist.push({role:'me', text}); $('chatIn').value = '';
+  const t = addMsg('bot typing', '豆豆想一下…'); $('sendBtn').disabled = true;
+  try {
+    const r = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({messages: chatHist.slice(-12)})});
+    const j = await r.json(); const reply = j.reply || ('出錯了：' + (j.error || r.status));
+    t.className = 'msg bot'; t.textContent = reply; chatHist.push({role:'bot', text: reply}); say(reply); poke();
+  } catch { t.className = 'msg bot'; t.textContent = '連不到伺服器耶…'; }
+  $('sendBtn').disabled = false; $('msgs').scrollTop = 1e9;
+}
+$('sendForm').onsubmit = e => { e.preventDefault(); sendChat($('chatIn').value); };
+document.querySelectorAll('.quick button').forEach(b => b.onclick = () => sendChat(b.dataset.q));
+addMsg('bot', '嗨！我是豆豆，這間 AI 辦公室的主管。Claude 工作時我會帶大家開工，你也可以跟我聊天。');
+
+// ===== 角色說話 =====
+const TALK = {
+  dou: {idle:['唔…我在充電啦','有任務嗎？丟給 Claude 吧！','Zzz…啊！我醒著！'], waiting:['快回去看 Claude，它在等你確認！'], done:['完成啦！大家辛苦了','又搞定一件事！'],
+    thinking:['噓，我在想事情','快想到了快想到了…'], planning:['先想清楚步驟再動手！'], any:['我正在盯進度，放心','這張單我親自跟']},
+  hu: {on:['手指打到快冒煙了','寫程式中，請勿打擾～'], any:['有要改的檔案再叫我','我先伸個懶腰']},
+  lu: {on:['這份檔案好長喔','別吵，我在找重點！'], any:['書都排好了，要找什麼？','我把資料分好類了']},
+  lin: {on:['指令跑跑跑！','祈禱這次測試會過'], any:['機房一切正常','我的鱗片會防靜電喔']},
+  lan: {on:['我去外面查一下！','包裹準備起飛'], any:['今天風很順','有東西要送就找我']},
+};
+const DUTY = {hu:['editing'], lu:['reading','searching'], lin:['running'], lan:['web','publishing']};
+const say = (text, ms) => office && office.say(text, ms);
+const poke = () => office && office.poke();
+function pokeTalk(k, phase){ const t = TALK[k], list = k === 'dou' ? (t[phase] || t.any) : DUTY[k].includes(phase) ? t.on : phase === 'done' ? ['下班前完成，耶！'] : t.any;
+  office.say(list[Math.floor(Math.random() * list.length)], 3500, k); }
+
+// ===== 面板 =====
+document.querySelectorAll('.seg [data-p]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.seg [data-p]').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + b.dataset.p)); $('msgs').scrollTop = 1e9; });
+const fold = on => { document.body.classList.toggle('folded', on); try { localStorage.setItem('fold', on ? 1 : ''); } catch {} office && office.resize(); };
+$('fold').onclick = () => { fold(true); $('unfold').focus(); }; $('unfold').onclick = () => fold(false);
+try { if (localStorage.getItem('fold')) fold(true); } catch {}
+
+// 工單列：滾輪左右捲；視窗大小改變時把進行中的那張捲回來
+$('steps').addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { $('steps').scrollLeft += e.deltaY; e.preventDefault(); } }, {passive:false});
+addEventListener('resize', () => { const li = document.querySelector('#steps .in_progress'); if (li) $('steps').scrollTo({left: li.offsetLeft - 190}); });
+setInterval(tick, 1000);
+const Q = new URLSearchParams(location.search);
+if (Q.has('demo')) demo(Q.get('demo')); else { poll(); setInterval(poll, 700); }
+
+// ?demo：不接 Claude，自己輪播所有動作；?demo=running 只看一種
+function demo(only){
+  const steps = [['thinking','讀懂你的需求、想做法'],['planning','整理任務清單'],['searching','搜尋 login'],['reading','閱讀 routes.ts'],
+    ['web','上網 查 React 表單驗證'],['editing','修改 Login.tsx'],['running','執行 npm test'],['delegating','派小幫手：檢查樣式'],
+    ['waiting','Claude 需要你允許執行指令'],['publishing','發布 登入頁預覽'],['done','完成！等你下一個任務'],['idle','準備好了，等你丟任務']];
+  const t0 = Date.now(); let i = 0; const log = [];
+  const plan = ['看現有路由','寫登入表單','加測試','發布預覽'];
+  const step = () => { const [phase, action] = steps[i % steps.length]; const k = i % steps.length;
+    log.push({t: Date.now(), phase, text: action});
+    const done = Math.min(plan.length, Math.floor(k / 3));
+    state = {now: Date.now(), sessions: [{id:'demo', project:'demo', task:'幫我做一個登入頁面，並加上測試（示範模式）', intro:'這是輪播示範，不是真的任務',
+      phase, action, tools: k * 2, files: k > 5 ? ['Login.tsx'] : [], taskStartedAt: t0, startedAt: t0, updatedAt: Date.now(), log: log.slice(-40),
+      plan: plan.map((c, j) => ({content: c, status: phase === 'done' || phase === 'idle' || j < done ? 'completed' : j === done ? 'in_progress' : 'pending',
+        ms: j < done ? 10500 : 0, runAt: j === done && phase !== 'done' && phase !== 'idle' ? t0 + done * 10500 : null, est: j < done ? null : 12000}))}]};
+    offset = 0; render(); i++; };
+  if (only) { i = Math.max(0, steps.findIndex(x => x[0] === only)); step(); setInterval(() => { state.now = Date.now(); render(); }, 700); }
+  else { step(); setInterval(step, 4500); }
+}
+</script>
+</body>
+</html>

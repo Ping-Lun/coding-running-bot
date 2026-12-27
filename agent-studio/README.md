@@ -1,6 +1,6 @@
-# Agent Studio：機器人工作室
+# Agent Studio：3D AI 辦公室
 
-丟任務給 Claude Code 時，用一隻小機器人的動畫即時顯示 Claude 正在做什麼：想事情、讀檔、寫程式、跑指令、搜尋、上網、規劃步驟、派小幫手、等你確認、發布、完成。
+丟任務給 Claude Code 時，用一間 3D 卡通辦公室即時顯示 Claude 正在做什麼：想事情、讀檔、寫程式、跑指令、搜尋、上網、規劃步驟、派小幫手、等你確認、發布、完成。
 
 ## 怎麼看
 
@@ -15,13 +15,26 @@
 
   `openWith` 可以是 `"app"`（Edge 小視窗，預設）或 `"browser"`；`autoOpen` 設成 `false` 就不會自動開。
 - 想手動啟動：`node server.js`
-- 想看所有動畫輪播一遍：<http://localhost:7777/?demo>
+- 想看所有動畫輪播一遍：<http://localhost:7777/?demo>。只看一種狀態用 `?demo=running`，預覽不同時段的光線加 `&hour=21`。
+- 舊版 2D 機器人頁面：<http://localhost:7777/classic>
 - 同時開好幾個 Claude 工作階段時，上方會出現分頁可以切換。按 ✕ 可以手動關掉。
 - 做完或待命的分頁 10 分鐘沒動靜會自動關掉，工作階段已結束的 1 分鐘就關，停在工作中但超過 2 小時沒動靜的也會關；等你確認的不會關。關掉的只是頁面上的分頁，Claude 的對話還在，再丟任務就會重新出現。時間可在 `config.json` 用 `"autoCloseMinutes": 10` 調整，設 `0` 就不自動關。
 
 ## 頁面上有什麼
 
-- **機器人豆豆**：點它會跳一下、冒愛心、說一句話；眼睛會跟著滑鼠。
+- **3D 辦公室**：五位員工各管一種工作，誰在忙就看誰。點角色會跳一下、說句話；拖曳轉角度、滾輪拉近、雙擊復原。
+
+  | 員工 | 負責 |
+  |---|---|
+  | 豆豆（台灣黑熊） | 主管：思考、規劃、等你確認、完成、待命；其他時候拿著資料夾走到負責的人旁邊 |
+  | 阿虎（石虎） | 寫程式 |
+  | 鹿鹿（梅花鹿） | 閱讀、搜尋 |
+  | 鱗鱗（穿山甲） | 執行指令 |
+  | 藍藍（台灣藍鵲） | 上網、發布 |
+  | 三台小機器人 | 派小幫手（subagent） |
+
+- **辦公室裡的真資料**：白板是目前的任務步驟，飲水機水位是 5 小時額度剩餘，牆上的鐘是現在時間，窗外跟著時段和第一個城市的天氣變化。
+- **工單**：上方每張單是一個步驟，框起來的是進行中。
 - **步驟時間**：任務進度裡，做完的步驟顯示實際花的時間，進行中的顯示「已花／預估」，還沒做的顯示預估，上面還有整個任務大約還要多久。預估是過往同類步驟（閱讀、修改、測試、推送、其他）的中位數，所以只是參考；等你回覆的時間不算。紀錄在 `~/.claude/agent-studio/step-times.jsonl`，只存類別、秒數和時間點，刪掉就重新累積。
 - **跟豆豆聊天**：沒設定金鑰時是「離線模式」，聽得懂用量、在忙什麼、笑話、新聞、幾點。想自由聊天，在 `~/.claude/agent-studio/config.json` 加上你自己的 Gemini 金鑰：
 
@@ -44,7 +57,7 @@
 1. `hook.js`：註冊在 `~/.claude/settings.json` 的 hooks（SessionStart、UserPromptSubmit、PreToolUse、PostToolUse、Notification、Stop、SubagentStop、SessionEnd）。每個事件把狀態寫到 `~/.claude/agent-studio/sessions/<session_id>.json`。Claude 的任務清單（update_plan／TodoWrite）會被讀出來當成進度條。
 2. `server.js`：只聽 `127.0.0.1:7777`，提供網頁、`/api/state`、`/api/usage`、`/api/news`、`/api/chat`。工作狀態只存在這台電腦；新聞會連到上面幾個新聞來源，聊天和 AI 摘要只有在你設定 Gemini 金鑰後才會連到 Google。超過 24 小時沒動的工作階段會自動清掉。
 3. `statusline.js`：Claude Code 的狀態列指令，把用量存到 `~/.claude/agent-studio/usage.json`，並在終端機底部顯示一行用量。
-4. `public/index.html`：每 0.7 秒抓一次狀態，切換機器人動畫。超過 3 分鐘沒新動作會提示「可能在跑長指令、想很久，或在等額度恢復」。
+4. `public/office.html`（介面）和 `public/office.js`（3D 場景與角色）：每 0.7 秒抓一次狀態，切換動畫。模型全部用程式產生，沒有外部模型檔；3D 引擎是 Three.js 0.188（MIT，打包在 `public/vendor/`，離線可用）。舊版頁面是 `public/index.html`。超過 3 分鐘沒新動作會提示「可能在跑長指令、想很久，或在等額度恢復」。
 
 ## 移除
 

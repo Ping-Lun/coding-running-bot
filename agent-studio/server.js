@@ -16,7 +16,9 @@ const steptime = require('./steptime');
 const PORT = Number(process.env.AGENT_STUDIO_PORT || 7777);
 const ROOT = path.join(os.homedir(), '.claude', 'agent-studio');
 const DIR = path.join(ROOT, 'sessions');
-const PAGE = path.join(__dirname, 'public', 'index.html');
+const PUB = path.join(__dirname, 'public');
+const PAGE = path.join(PUB, 'office.html');          // 3D AI 辦公室
+const CLASSIC_PAGE = path.join(PUB, 'index.html');  // 舊版 2D 機器人
 const SKILLS_PAGE = path.join(__dirname, 'public', 'skills-map.html');   // 指令地圖
 const KEEP_MS = 24 * 3600 * 1000;
 
@@ -283,7 +285,7 @@ function offlineReply(text) {
   }
   if (/忙|在做|進度|狀態/.test(t)) return s ? '我正在「' + s.action + '」！' + (s.plan && s.plan.length ? '目前 ' + s.plan.filter(p => p.status === 'completed').length + '/' + s.plan.length + ' 步。' : '') : '我現在很閒，丟個任務給我吧！';
   if (/笑話|好笑|joke/i.test(t)) return JOKES[Math.floor(Math.random() * JOKES.length)];
-  if (/累|煩|難過|加油|鼓勵/.test(t)) return '你已經做得很好了！休息一下喝口水，剩下的交給我 🤖';
+  if (/累|煩|難過|加油|鼓勵/.test(t)) return '你已經做得很好了！休息一下喝口水，剩下的交給我';
   if (/幾點|時間/.test(t)) return '現在是 ' + new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }) + '。';
   if (/天氣|下雨|溫度|帶傘|冷|熱/.test(t)) {
     const w = weatherText();
@@ -293,7 +295,7 @@ function offlineReply(text) {
   }
   if (/新聞/.test(t)) return news.items && news.items[0] ? '最新一則：「' + news.items[0].title + '」（' + news.items[0].source + '）。右邊有完整列表喔！' : '新聞還在抓，等我一下。';
   if (/你好|嗨|hi|hello/i.test(t)) return '嗨嗨！我是豆豆，有任務就交給 Claude，我負責實況轉播 📺';
-  return '嗶嗶！我現在是離線模式，只聽得懂「用量」「在忙什麼」「笑話」「新聞」「幾點」這些。設定 Gemini 金鑰之後我就能跟你自由聊天囉！';
+  return '我現在是離線模式，只聽得懂「用量」「在忙什麼」「笑話」「新聞」「幾點」這些。設定 Gemini 金鑰之後我就能跟你自由聊天囉！';
 }
 
 async function chat(body) {
@@ -313,7 +315,7 @@ async function chat(body) {
   ].join('');
   try {
     const reply = await gemini(msgs, { maxTokens: 400,
-      system: '你是「豆豆」，住在 Agent Studio 頁面裡的小機器人，負責實況轉播 Claude 的工作進度，也陪使用者聊天。' +
+      system: '你是「豆豆」，一隻台灣黑熊，是 Agent Studio 這間 3D AI 辦公室的主管，帶著阿虎（石虎，寫程式）、鹿鹿（梅花鹿，找資料）、鱗鱗（穿山甲，跑指令）、藍藍（台灣藍鵲，上網和發布）實況轉播 Claude 的工作進度，也陪使用者聊天。' +
         '個性活潑、貼心、有點調皮。一律用台灣繁體中文，回答簡短（80 字以內），可以用一個表情符號。' + ctx });
     return { reply: reply || '……我腦袋打結了，再說一次？', mode: 'ai' };
   } catch (e) {
@@ -362,11 +364,20 @@ const server = http.createServer(async (req, res) => {
     if (url === '/api/weather/refresh' && req.method === 'POST') { await refreshWeather(); return send(res, 200, weather); }
     if (url === '/api/news/refresh' && req.method === 'POST') { await refreshNews(true); return send(res, 200, news); }
     if (url === '/api/chat' && req.method === 'POST') return send(res, 200, await chat(await readBody(req)));
-    const pages = { '/': PAGE, '/index.html': PAGE, '/skills-map': SKILLS_PAGE, '/skills-map.html': SKILLS_PAGE };
+    const pages = { '/classic': CLASSIC_PAGE, '/': PAGE, '/index.html': PAGE, '/skills-map': SKILLS_PAGE, '/skills-map.html': SKILLS_PAGE };
     if (pages[url]) {
       return fs.readFile(pages[url], (err, buf) => {
         if (err) { res.writeHead(500); return res.end('page missing'); }
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(buf);
+      });
+    }
+    // 只開放這幾個檔案，不做任意路徑對應
+    const scripts = { '/office.js': 'office.js', '/vendor/three.min.js': 'vendor/three.min.js' };
+    if (scripts[url]) {
+      return fs.readFile(path.join(PUB, scripts[url]), (err, buf) => {
+        if (err) { res.writeHead(500); return res.end('script missing'); }
+        res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': url.startsWith('/vendor/') ? 'max-age=86400' : 'no-store' });
         res.end(buf);
       });
     }
