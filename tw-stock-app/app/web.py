@@ -13,6 +13,7 @@ from fastapi.templating import Jinja2Templates
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from . import ai, config, holdings, ingest, scoring, signals
+from .analysis import service as analysis
 from .sources import quotes
 
 HERE = Path(__file__).parent
@@ -162,6 +163,21 @@ def create_app(settings: config.Settings, conn, *, quote_fn=quotes.realtime) -> 
                 (picks if r["kind"] == "pick" else risks).append(json.loads(r["payload"]))
         return page(req, "top5.html", "top5", date=d, picks=picks, risks=risks,
                     days=ingest.trading_days_count(conn), need=config.MIN_HISTORY_DAYS)
+
+    # ---------- 分析 ----------
+    price_cache = analysis.PriceCache()
+
+    @app.get("/analysis", response_class=HTMLResponse)
+    def analysis_page(req: Request, codes: str = "", pick: str = "", fast: int = 20, slow: int = 50, disc: float = 1.0):
+        q = req.query_params
+        weights = analysis.parse_weights(q)
+        res = analysis.analyze(conn, codes, weights, price_cache)
+        sym = analysis.resolve(pick) if pick.strip() else None
+        if sym is None and res["ranked"]:
+            sym = next(s for s in res["symbols"] if s.code == res["ranked"][0]["ticker"])
+        disc = max(0.1, min(1.0, disc))
+        bt = analysis.backtest(price_cache, sym, fast, slow, disc) if sym else None
+        return page(req, "analysis.html", "analysis", codes=codes, res=res, bt=bt, pick=sym.code if sym else "")
 
     # ---------- 新聞 ----------
     @app.get("/news", response_class=HTMLResponse)

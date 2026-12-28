@@ -168,3 +168,37 @@ def test_icons_served_without_login(env):
     r = c.get("/favicon.ico", follow_redirects=False)
     assert r.status_code == 200 and r.content[:4] == b"\x00\x00\x01\x00"
     assert 'rel="apple-touch-icon"' in c.get("/login").text
+
+
+def test_analysis_page_with_injected_prices(env, monkeypatch):
+    import numpy as np
+    import pandas as pd
+    from app.analysis import service
+    from app.analysis.data import PriceResult
+
+    def fake_fetch(sym, period="1y"):
+        if sym.code == "9999":
+            return PriceResult(sym.code, None, "yfinance 查無價格資料")
+        idx = pd.bdate_range("2025-12-01", periods=260)
+        close = 100 * np.exp(np.cumsum(np.random.default_rng(int(sym.code)).normal(0.001, 0.015, 260)))
+        df = pd.DataFrame({"Open": close, "High": close, "Low": close, "Close": close, "Adj Close": close,
+                           "Volume": 1000}, index=idx)
+        return PriceResult(sym.code, df, yf_symbol=sym.code + ".TW")
+
+    monkeypatch.setattr(service, "fetch_history", fake_fetch)
+    c, *_ = env
+    login(c)
+    r = c.get("/analysis", params={"codes": "2330 2317 9999", "w_news": "0", "fast": "10", "slow": "30"})
+    assert r.status_code == 200
+    body = r.text
+    assert "前三名" in body and "2330" in body and "台積電" in body
+    assert "不是股價預測" in body and "不保證獲利" in body
+    assert "抓不到價格資料" in body and "9999" in body
+    assert "歷史回測" in body and "買入持有" in body and "<svg" in body
+    assert 'name="w_news" min="0" max="100" step="5" value="0"' in body
+
+
+def test_stock_page_links_to_analysis(env):
+    c, *_ = env
+    login(c)
+    assert "/analysis?codes=2330" in c.get("/stock/2330").text

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% macro p(v, signed=True) %}{% if v is none %}—{% else %}{{ ('%+.1f%%' if signed else '%.1f%%')|format(v*100) }}{% endif %}{% endmacro %}
+{% macro n(v, fmt='{:,.2f}') %}{% if v is none %}—{% else %}{{ fmt.format(v) }}{% endif %}{% endmacro %}
+{% block main %}
+<h2>技術分析與評分</h2>
+<p class="az-note">分數只是依過去股價與新聞用詞做的「相對排序參考」，<b>不是股價預測，也不保證獲利</b>。投資請自行判斷。</p>
+
+<form class="card form az-form" method="get" action="/analysis">
+  <label>股票（代號或名稱，用逗號或空白分開，最多 8 檔；空白＝預設五檔）
+    <input name="codes" value="{{ codes }}" placeholder="2330 2317 2454 2308 2881">
+  </label>
+  <details {% if request.query_params.get('w_momentum') %}open{% endif %}><summary>調整各項權重</summary>
+    {% for k, label in res.labels.items() %}
+    <label class="slider">{{ label }} <output>{{ res.weights[k] }}</output>
+      <input type="range" name="w_{{ k }}" min="0" max="100" step="5" value="{{ res.weights[k] }}" oninput="this.previousElementSibling.value=this.value">
+    </label>
+    {% endfor %}
+  </details>
+  <input type="hidden" name="pick" value="{{ pick }}">
+  <button class="btn">分析</button>
+</form>
+
+{% if res.unknown %}<p class="warn">找不到：{{ res.unknown|join('、') }}</p>{% endif %}
+{% for f in res.failed %}<p class="warn">{{ f.label }}：抓不到價格資料（{{ f.error }}），已排除，不會用假資料補。</p>{% endfor %}
+
+{% if not res.ranked %}
+  <p class="empty">目前沒有可分析的股票。</p>
+{% else %}
+{% set top = res.ranked[0] %}
+<p class="hint">股價資料到 {{ top.last_date }}（yfinance，{{ top.fetched_at }} 取得）；新聞訊號取持股助理近 14 天抓到、標題有提到該股的新聞。</p>
+
+<h3>前三名</h3>
+<div class="az-top">
+{% for r in res.ranked[:3] %}
+  <a class="card az-pod" href="#s-{{ r.ticker }}">
+    <span class="az-rank">{{ r.rank }}</span>
+    <b>{{ r.ticker }}</b> {{ r.name }}
+    <span class="score">{{ n(r.score, '{:.0f}') }}</span>
+    <span class="sub">收盤 {{ n(r.last_close) }}・30 天 <span class="{{ r.return_30d|tone }}">{{ p(r.return_30d) }}</span></span>
+  </a>
+{% endfor %}
+</div>
+
+<h3>完整排名</h3>
+<div class="card scroll">
+<table class="az-table">
+  <tr><th class="l">名次</th><th class="l">股票</th><th>總分</th><th>收盤</th><th>30 天</th><th>RSI</th><th>年化波動</th><th>新聞</th></tr>
+  {% for r in res.ranked %}
+  <tr><td class="l">{{ r.rank }}</td><td class="l"><a href="#s-{{ r.ticker }}">{{ r.ticker }} {{ r.name }}</a></td><td><b>{{ n(r.score, '{:.0f}') }}</b></td>
+    <td>{{ n(r.last_close) }}</td><td class="{{ r.return_30d|tone }}">{{ p(r.return_30d) }}</td><td>{{ n(r.rsi14, '{:.0f}') }}</td>
+    <td>{{ p(r.volatility_20d, False) }}</td><td>{{ r.news_count }} 則</td></tr>
+  {% endfor %}
+</table>
+</div>
+
+<details class="card"><summary>計分方式（全部公開）</summary>
+  <p class="hint">每一項換算成 0～100 分，總分＝各項分數 × 權重後加總，再除以權重總和。資料不足的項目不計入。</p>
+  <dl class="kv">{% for k, label in res.labels.items() %}<dt>{{ label }}（權重 {{ res.weights[k] }}）</dt><dd>{{ res.rules[k] }}</dd>{% endfor %}</dl>
+  <p class="hint">新聞訊號：標題裡的正面詞（例如上漲、買超、創高）與負面詞（例如下跌、賣超、調查）相減後平均，只是數字詞，很粗略。</p>
+</details>
+
+{% for r in res.ranked %}
+<section class="card" id="s-{{ r.ticker }}">
+  <div class="row-head"><h3><a class="name" href="/stock/{{ r.ticker }}">{{ r.rank }}. {{ r.ticker }} {{ r.name }}</a></h3><span class="score">{{ n(r.score, '{:.0f}') }}</span></div>
+  <p>{{ r.summary }}</p>
+  {% if r.warn %}<p class="warn">{{ r.warn }}</p>{% endif %}
+  {{ r.chart|safe }}
+  <div class="az-cols">
+    <div><div class="label">分數怎麼來</div><ul class="reasons">{% for x in r.explain %}<li>{{ x }}</li>{% endfor %}</ul></div>
+    <div><div class="label">主要風險</div><ul class="reasons">{% for x in r.risks %}<li>{{ x }}</li>{% endfor %}</ul></div>
+  </div>
+  {% if r.news %}
+  <div class="label">相關新聞</div>
+  <ul class="az-news">{% for x in r.news %}
+    <li><a href="{{ x.url }}" target="_blank" rel="noopener">{{ x.title }}</a><span class="sub">{{ x.published }}・{{ x.source }}</span></li>
+  {% endfor %}</ul>
+  {% endif %}
+  <a class="btn" href="/analysis?codes={{ codes|urlencode }}&pick={{ r.ticker }}#bt">回測這檔</a>
+</section>
+{% endfor %}
+{% endif %}
+
+{% if bt %}
+<h3 id="bt">歷史回測：{{ bt.sym.label }}</h3>
+<form class="card form az-bt" method="get" action="/analysis#bt">
+  <input type="hidden" name="codes" value="{{ codes }}">
+  {% for k in res.labels %}<input type="hidden" name="w_{{ k }}" value="{{ res.weights[k] }}">{% endfor %}
+  <label>股票 <input name="pick" value="{{ bt.sym.code }}"></label>
+  <label>短天期均線 <input type="number" name="fast" value="{{ bt.fast }}" min="2" max="199"></label>
+  <label>長天期均線 <input type="number" name="slow" value="{{ bt.slow }}" min="3" max="200"></label>
+  <label>手續費折數 <input type="number" name="disc" value="{{ bt.fee_discount }}" min="0.1" max="1" step="0.05"></label>
+  <button class="btn">重新回測</button>
+</form>
+<p class="hint">規則：短均線在長均線之上就持有，否則空手；用前一天收盤後的訊號、隔天才換手，不會用到未來資料。
+成本：手續費買賣各 {{ '%.4f%%'|format(bt.buy_cost*100) }}，賣出再加證交稅（股票 0.3%、ETF 0.1%），合計賣出 {{ '%.4f%%'|format(bt.sell_cost*100) }}。
+價格用還原除權息，股息算進報酬。期末仍持有的部位視為賣出並扣成本。</p>
+{% if bt.error %}<p class="warn">{{ bt.error }}</p>{% else %}
+<section class="card">
+  <div class="sub">{{ bt.start }} ～ {{ bt.end }}</div>
+  {{ bt.chart|safe }}
+  <div class="scroll"><table class="az-table">
+    <tr><th></th><th>總報酬</th><th>年化報酬</th><th>最大回撤</th><th>夏普值</th><th>交易次數</th></tr>
+    <tr><td class="l">均線策略</td><td class="{{ bt.strategy.total_return|tone }}">{{ p(bt.strategy.total_return) }}</td><td>{{ p(bt.strategy.cagr) }}</td>
+      <td>{{ p(bt.strategy.max_drawdown) }}</td><td>{{ n(bt.strategy.sharpe) }}</td><td>{{ bt.strategy.trades }}</td></tr>
+    <tr><td class="l">買入持有</td><td class="{{ bt.buy_hold.total_return|tone }}">{{ p(bt.buy_hold.total_return) }}</td><td>{{ p(bt.buy_hold.cagr) }}</td>
+      <td>{{ p(bt.buy_hold.max_drawdown) }}</td><td>{{ n(bt.buy_hold.sharpe) }}</td><td>2</td></tr>
+  </table></div>
+  <p class="hint">回測只代表過去一年的結果，未來不一定重演。</p>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

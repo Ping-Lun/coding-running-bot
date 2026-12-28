@@ -7,6 +7,7 @@
   <div class="big {{ chg|tone }}">{{ last.close }} <small>{{ '%+.2f'|format(chg) }}（{{ (chg/prev.close if prev else 0)|pct }}）</small></div>
   <div class="sub">收盤 {{ last.date }}{% if held %}・持有 {{ '{:,}'.format(held.shares) }} 股，成本 {{ held.cost }}{% else %}・燈號以收盤價當成本估算{% endif %}</div>
   {{ chart|safe }}
+  <a class="btn" href="/analysis?codes={{ code }}&pick={{ code }}">分析這檔（一年走勢、評分、回測）</a>
   <ul class="reasons">{% for x in sig.reasons %}<li>{{ x }}</li>{% endfor %}</ul>
   {% if conflicts %}<p class="warn">⚠ {{ conflicts|join('、') }}</p>{% endif %}
 </section>

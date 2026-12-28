@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
 <title>{% block title %}持股助理{% endblock %}</title>
-<link rel="icon" href="/static/icon.ico"><link rel="apple-touch-icon" href="/static/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="持股助理"><link rel="stylesheet" href="/static/app.css?v=4">
+<link rel="icon" href="/static/icon.ico"><link rel="apple-touch-icon" href="/static/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="持股助理"><link rel="stylesheet" href="/static/app.css?v=6">
 </head>
 <body>
 <header class="top">
@@ -13,6 +13,7 @@
   <nav class="tabs" aria-label="主要分頁">
     <a href="/" class="{{ 'on' if tab=='holdings' }}"><span class="ico">◧</span>持股</a>
     <a href="/top5" class="{{ 'on' if tab=='top5' }}"><span class="ico">★</span>推薦</a>
+    <a href="/analysis" class="{{ 'on' if tab=='analysis' }}"><span class="ico">◔</span>分析</a>
     <a href="/news" class="{{ 'on' if tab=='news' }}"><span class="ico">≡</span>新聞</a>
     <a href="/search" class="{{ 'on' if tab=='search' }}"><span class="ico">⌕</span>搜尋</a>
     <a href="/chat" class="{{ 'on' if tab=='chat' }}"><span class="ico">✎</span>對話</a>
