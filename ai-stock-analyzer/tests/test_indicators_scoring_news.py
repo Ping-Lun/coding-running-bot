@@ -5,7 +5,8 @@ import pandas as pd
 import pytest
 
 from analyzer import news, scoring
-from analyzer.data import clean_history, normalize_ticker
+from analyzer.data import clean_history, fetch_history
+from analyzer.tw_symbols import TwSymbol
 from analyzer.indicators import compute_snapshot, max_drawdown, return_over_days, rsi, sma
 
 
@@ -72,8 +73,40 @@ def test_clean_history_empty_stays_empty():
     assert clean_history(pd.DataFrame()).empty
 
 
-def test_normalize_ticker():
-    assert normalize_ticker(" nvda ") == "NVDA"
+def test_clean_history_keeps_adj_close_and_drops_zero_volume():
+    idx = pd.date_range("2025-01-01", periods=3, freq="D")
+    raw = pd.DataFrame({"Open": [1, 2, 3], "High": [1, 2, 3], "Low": [1, 2, 3], "Close": [10.0, 11.0, 12.0],
+                        "Adj Close": [9.0, 10.0, 11.0], "Volume": [5, 0, 5]}, index=idx)
+    out = clean_history(raw)
+    assert list(out["Close"]) == [10.0, 12.0] and list(out["Adj Close"]) == [9.0, 11.0]
+
+
+def _fake_frame():
+    idx = pd.date_range("2025-01-01", periods=80, freq="B")
+    return pd.DataFrame({"Open": 1.0, "High": 1.0, "Low": 1.0, "Close": 1.0, "Adj Close": 1.0, "Volume": 10}, index=idx)
+
+
+def test_fetch_falls_back_from_tw_to_two():
+    calls = []
+
+    def dl(symbol, period):
+        calls.append(symbol)
+        return _fake_frame() if symbol.endswith(".TWO") else pd.DataFrame()
+
+    res = fetch_history(TwSymbol("9999", "9999", "未知", "未知"), downloader=dl)
+    assert calls == ["9999.TW", "9999.TWO"] and res.ok and res.yf_symbol == "9999.TWO"
+
+
+def test_fetch_known_otc_uses_two_only():
+    calls = []
+    res = fetch_history(TwSymbol("6488", "環球晶", "上櫃", "股票"),
+                        downloader=lambda s, p: calls.append(s) or _fake_frame())
+    assert calls == ["6488.TWO"] and res.ok
+
+
+def test_fetch_failure_reports_error_without_fake_data():
+    res = fetch_history(TwSymbol("0000", "0000", "未知", "未知"), downloader=lambda s, p: pd.DataFrame())
+    assert not res.ok and res.df is None and "查無" in res.error
 
 
 # ---------- 評分 ----------
@@ -141,6 +174,32 @@ def test_keyword_sentiment():
     assert news.keyword_sentiment("Apple shares surge after earnings beat") == 1.0
     assert news.keyword_sentiment("Stock plunges on antitrust probe") == -1.0
     assert news.keyword_sentiment("Company holds annual meeting") == 0.0
+
+
+def test_chinese_keyword_sentiment():
+    assert news.keyword_sentiment("台積電營收創新高，股價大漲") == 1.0
+    assert news.keyword_sentiment("鴻海重挫跌破季線") == -1.0
+    assert news.keyword_sentiment("聯發科召開法說會") == 0.0
+    # 「大跌」只算一次，不會再被「下跌」之類重複計
+    assert news.keyword_counts("股價大跌") == (0, 1)
+
+
+def test_news_query_is_chinese(monkeypatch):
+    seen = {}
+
+    class Resp:
+        status_code = 200
+
+        def json(self):
+            return {"results": []}
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        seen.update(json)
+        return Resp()
+
+    monkeypatch.setattr(news.requests, "post", fake_post)
+    news.search_news("2330", "台積電", api_key="dummy")
+    assert seen["query"].startswith("台積電 2330")
 
 
 def test_no_api_key_returns_clear_message(monkeypatch):

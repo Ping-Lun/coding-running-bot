@@ -1,4 +1,4 @@
-"""Tavily 新聞搜尋與簡單、透明的關鍵字情緒分數。
+"""Tavily 新聞搜尋（中文查詢：股名＋代號）與簡單、透明的中英文關鍵字情緒分數。
 
 金鑰只從環境變數 TAVILY_API_KEY 讀取。情緒分數只是標題與摘要的關鍵字計數，
 不是股價預測。
@@ -30,6 +30,18 @@ NEGATIVE_WORDS = {
     "sinks", "tumbles", "slides", "risk", "concern", "concerns", "delay", "delays",
 }
 
+# 中文正負面詞（以子字串計數，只收兩字以上的詞；長詞先算並遮掉，避免重疊詞重複計算）
+POSITIVE_ZH = [
+    "上漲", "大漲", "漲停", "攻頂", "新高", "創高", "看好", "看多", "買超", "加碼", "調升", "上修",
+    "成長", "增長", "獲利", "優於預期", "超乎預期", "營收創", "強勁", "樂觀", "利多", "回升", "反彈",
+    "訂單", "擴產", "受惠", "配息", "股利", "旺季", "突破",
+]
+NEGATIVE_ZH = [
+    "下跌", "大跌", "重挫", "跌停", "崩跌", "暴跌", "新低", "看淡", "看空", "賣超", "減碼", "調降",
+    "下修", "衰退", "虧損", "不如預期", "低於預期", "疲弱", "悲觀", "利空", "砍單", "裁員", "罰款",
+    "調查", "訴訟", "關稅", "制裁", "警訊", "風險", "淡季", "失守", "跌破",
+]
+
 
 @dataclass
 class NewsItem:
@@ -60,11 +72,27 @@ def get_api_key() -> str | None:
     return key or None
 
 
-def keyword_sentiment(text: str) -> float:
-    """(正面詞數 − 負面詞數) ÷ (正面詞數 + 負面詞數)，沒有關鍵字則為 0。"""
-    words = re.findall(r"[a-z]+", (text or "").lower())
+def keyword_counts(text: str) -> tuple[int, int]:
+    text = text or ""
+    words = re.findall(r"[a-z]+", text.lower())
     pos = sum(w in POSITIVE_WORDS for w in words)
     neg = sum(w in NEGATIVE_WORDS for w in words)
+    # 正負詞一起依長度遮罩，避免互相包含的詞重複計算
+    masked = text
+    for w in sorted(POSITIVE_ZH + NEGATIVE_ZH, key=len, reverse=True):
+        n = masked.count(w)
+        if n:
+            if w in POSITIVE_ZH:
+                pos += n
+            else:
+                neg += n
+            masked = masked.replace(w, "　" * len(w))
+    return pos, neg
+
+
+def keyword_sentiment(text: str) -> float:
+    """(正面詞數 − 負面詞數) ÷ (正面詞數 + 負面詞數)，沒有關鍵字則為 0。中英文都算。"""
+    pos, neg = keyword_counts(text)
     return 0.0 if pos + neg == 0 else (pos - neg) / (pos + neg)
 
 
@@ -110,7 +138,7 @@ def search_news(ticker: str, company: str | None = None, days: int = 14, max_res
     key = api_key or get_api_key()
     if not key:
         return NewsResult(ticker, error="未設定環境變數 TAVILY_API_KEY，新聞功能停用", has_key=False)
-    query = f"{ticker} {company or ''} stock news".strip()
+    query = f"{company or ''} {ticker} 股票 新聞".strip()
     try:
         resp = requests.post(
             TAVILY_URL,

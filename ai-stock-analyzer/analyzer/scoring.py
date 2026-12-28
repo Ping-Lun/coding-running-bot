@@ -132,7 +132,8 @@ def risk_notes(row: dict, news_available: bool) -> list[str]:
 
 
 def summary_text(row: dict) -> str:
-    parts = [f"{row['ticker']} 最新收盤 {row['last_close']:.2f}（{row['last_date']}）"]
+    name = row.get("label") or row["ticker"]
+    parts = [f"{name} 最新收盤 NT${row['last_close']:,.2f}（{row['last_date']}）"]
     r30 = row.get("return_30d")
     if not _nan(r30):
         parts.append(f"30 天報酬 {r30:+.1%}")
