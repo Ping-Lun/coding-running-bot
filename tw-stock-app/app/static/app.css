@@ -107,3 +107,20 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .az-bt{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end}
 .chart{width:100%;height:auto;display:block;margin:8px 0}
 @media (max-width:640px){.az-cols{grid-template-columns:1fr}.slider{grid-template-columns:6em 2.2em 1fr}}
+
+/* ---------- 介面優化 ---------- */
+/* 手機也有標題列：品牌 + 資料日期 */
+.top{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+.brand{display:block;font-size:1.05rem;letter-spacing:.04em}
+.top-date{font-size:.75rem;color:#bfdbfe;font-variant-numeric:tabular-nums}
+@media (min-width:768px){.top{justify-content:flex-start;padding:0 24px}.top-date{margin-left:auto}}
+/* AI 摘要清單 */
+.sumtext p{margin:6px 0}
+.bul{margin:6px 0;padding-left:1.2em}.bul li{margin:4px 0}.bul li::marker{color:var(--brand)}
+/* 分析頁前三名：手機改成精簡橫列 */
+@media (max-width:640px){
+ .az-top{gap:8px}
+ .az-pod{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:10px 14px;margin:0}
+ .az-pod .score{position:static;margin-left:auto}
+ .az-pod .sub{flex-basis:100%;padding-left:36px}
+}

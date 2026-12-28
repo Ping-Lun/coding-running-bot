@@ -202,3 +202,10 @@ def test_stock_page_links_to_analysis(env):
     c, *_ = env
     login(c)
     assert "/analysis?codes=2330" in c.get("/stock/2330").text
+
+
+def test_bullets_filter_renders_list_and_escapes():
+    out = str(web._bullets("前言\n* 台股**大漲** <b>\n- 第二點\n結語"))
+    assert "<ul" in out and out.count("<li>") == 2
+    assert "<b>大漲</b>" in out and "&lt;b&gt;" in out
+    assert "前言" in out and "結語" in out and "*" not in out

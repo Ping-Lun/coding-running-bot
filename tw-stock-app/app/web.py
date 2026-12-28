@@ -3,6 +3,8 @@ import hashlib
 import hmac
 import json
 import logging
+import re
+from html import escape
 import time
 from pathlib import Path
 
@@ -10,6 +12,7 @@ from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from . import ai, config, holdings, ingest, scoring, signals
@@ -29,6 +32,29 @@ def _fmt_int(v):
 
 def _fmt_pct(v):
     return "—" if v is None else f"{v:+.2%}"
+
+
+def _bullets(text):
+    """AI 摘要：「* 」「- 」開頭的行轉成清單，**粗體** 轉 <b>，其餘照原樣（先跳脫 HTML）。"""
+    out, items = [], []
+
+    def inline(t):
+        return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", escape(t))
+
+    def flush():
+        if items:
+            out.append('<ul class="bul">' + "".join(f"<li>{x}</li>" for x in items) + "</ul>")
+            items.clear()
+
+    for line in (text or "").splitlines():
+        m = re.match(r"\s*[*\-•]\s+(.*)", line)
+        if m:
+            items.append(inline(m.group(1)))
+        elif line.strip():
+            flush()
+            out.append(f"<p>{inline(line.strip())}</p>")
+    flush()
+    return Markup("".join(out))
 
 
 def _tone(v):
@@ -54,7 +80,7 @@ def create_app(settings: config.Settings, conn, *, quote_fn=quotes.realtime) -> 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     tpl = Jinja2Templates(directory=HERE / "templates")
-    tpl.env.filters.update(int_signed=_fmt_int, pct=_fmt_pct, tone=_tone)
+    tpl.env.filters.update(int_signed=_fmt_int, pct=_fmt_pct, tone=_tone, bullets=_bullets)
     tpl.env.globals.update(DISCLAIMER=config.DISCLAIMER)
     signer = URLSafeTimedSerializer(settings.secret_key, salt="login")
     fails: dict[str, list] = {}
