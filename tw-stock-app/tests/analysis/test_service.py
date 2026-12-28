@@ -137,3 +137,18 @@ def test_news_same_title_from_two_sources_counted_once(conn):
     conn.execute("insert into news values(?,?,?,?)", ("u6", dt.datetime(2026, 12, 27, 9).isoformat(), "台積電營收創新高 法人看好", "Yahoo"))
     items = service.news_for(conn, TwSymbol("2330", "台積電", "上市", "股票"), days=14, now=NOW)
     assert [i["title"] for i in items].count("台積電營收創新高 法人看好") == 1
+
+
+def test_analyze_fetches_stocks_in_parallel(conn):
+    import time as _t
+    base = _fetcher([])
+
+    def slow(sym, period="1y"):
+        _t.sleep(0.4)
+        return base(sym, period)
+
+    cache = service.PriceCache(ttl_sec=3600, fetch=slow)
+    t0 = _t.time()
+    res = service.analyze(conn, "", service.parse_weights({}), cache, now=NOW)
+    assert len(res["ranked"]) == 5
+    assert _t.time() - t0 < 1.2  # 五檔逐一抓要 2 秒，並行約 0.4 秒

@@ -5,9 +5,17 @@ document.querySelectorAll("[data-autosubmit]").forEach(i => i.addEventListener("
 document.querySelectorAll("[data-toggle]").forEach(b => b.addEventListener("click", () => {
   const t = document.querySelector(b.dataset.toggle); t.hidden = !t.hidden;
 }));
-document.querySelectorAll("form[data-confirm]").forEach(f => f.addEventListener("submit", e => {
-  if (!confirm(f.dataset.confirm)) e.preventDefault();
-}));
+// 刪除改成「按兩次」確認：不用瀏覽器內建的 confirm 對話框（有些視窗不會顯示，按了就卡住）
+document.querySelectorAll("form[data-confirm]").forEach(f => {
+  const b = f.querySelector("button"), label = b.textContent;
+  let timer;
+  f.addEventListener("submit", e => {
+    if (f.dataset.armed) { b.disabled = true; b.textContent = "刪除中…"; return; }
+    e.preventDefault();
+    f.dataset.armed = "1"; b.classList.add("armed"); b.textContent = "再按一次確定" + f.dataset.confirm;
+    timer = setTimeout(() => { delete f.dataset.armed; b.classList.remove("armed"); b.textContent = label; }, 6000);
+  });
+});
 const form = document.getElementById("chatform");
 if (form) {
   const log = document.getElementById("log"), ta = form.message, file = form.image;
@@ -26,9 +34,12 @@ if (form) {
     const wait = add("assistant pending", "思考中…");
     ta.value = ""; file.value = ""; file.closest("label").classList.remove("has");
     try {
-      const r = await fetch("/chat", {method: "POST", body: fd});
+      const r = await fetch("/chat", {method: "POST", body: fd, signal: AbortSignal.timeout(90000)});
       wait.classList.remove("pending"); show(wait, (await r.json()).reply);
-    } catch { wait.textContent = "連線失敗，請稍後再試。"; }
+    } catch (err) {
+      wait.classList.remove("pending");
+      wait.textContent = err && err.name === "TimeoutError" ? "AI 太久沒回應（超過 90 秒），請再問一次。" : "連線失敗，請確認持股助理有開著，再試一次。";
+    }
   });
   log.lastElementChild && log.lastElementChild.scrollIntoView({block: "end"});
 }

@@ -59,7 +59,7 @@ def clean_history(df: pd.DataFrame) -> pd.DataFrame:
 def _download(symbol: str, period: str) -> pd.DataFrame:
     import yfinance as yf
 
-    return yf.Ticker(symbol).history(period=period, auto_adjust=False)
+    return yf.Ticker(symbol).history(period=period, auto_adjust=False, timeout=10)
 
 
 def fetch_history(sym: TwSymbol, period: str = "1y", downloader=_download) -> PriceResult:

@@ -124,3 +124,4 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
  .az-pod .score{position:static;margin-left:auto}
  .az-pod .sub{flex-basis:100%;padding-left:36px}
 }
+.del .link.armed{color:#fff;background:var(--sell);border-radius:8px;padding:4px 10px;text-decoration:none}

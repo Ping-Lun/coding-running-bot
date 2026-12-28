@@ -42,7 +42,7 @@
     </div>
     <div class="row-meta">{{ '{:,}'.format(r.shares) }} 股・成本 {{ r.cost }}{% if r.stop %}・停損 {{ r.stop }}{% endif %}</div>
     {% if r.signal %}<ul class="reasons">{% for x in r.signal.reasons %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
-    <form method="post" action="/holdings/{{ r.code }}/delete" class="del" data-confirm="刪除 {{ r.code }} {{ r.name }}？">
+    <form method="post" action="/holdings/{{ r.code }}/delete" class="del" data-confirm="刪除 {{ r.code }}">
       <button class="link">刪除</button>
     </form>
   </li>

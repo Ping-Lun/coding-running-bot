@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime as dt
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from . import charts
 from .backtest import run_backtest, tw_costs
@@ -78,8 +79,9 @@ def analyze(conn, codes_text: str, weights: dict, cache: PriceCache, now: dt.dat
     syms, unknown = parse_inputs(codes_text) if codes_text.strip() else ([resolve(c) for c in DEFAULT_CODES], [])
     syms = syms[:MAX_STOCKS]
     rows, failed, meta = [], [], {}
-    for s in syms:
-        pr = cache.get(s)
+    with ThreadPoolExecutor(max_workers=MAX_STOCKS) as ex:  # 同時抓，不要一檔等一檔
+        prices = list(ex.map(cache.get, syms))
+    for s, pr in zip(syms, prices):
         if not pr.ok:
             failed.append({"code": s.code, "label": s.label, "error": pr.error})
             continue
