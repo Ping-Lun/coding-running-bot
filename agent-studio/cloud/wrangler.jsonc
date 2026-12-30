@@ -1,0 +1,12 @@
+{
+  "name": "agent-studio",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-10-01",
+  // 每個檔案都先經過 worker 驗證身分，沒登入連網頁都拿不到
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
+  "durable_objects": { "bindings": [{ "name": "OFFICE", "class_name": "Office" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Office"] }],
+  // 密碼用 node setup-login.mjs 設定；沒設定就全部拒絕
+  "workers_dev": true, "preview_urls": false,   // 只留一個網址
+  "observability": { "enabled": false }
+}

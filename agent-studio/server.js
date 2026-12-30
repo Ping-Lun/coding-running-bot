@@ -28,37 +28,8 @@ function config() {
 }
 const geminiKey = () => process.env.AGENT_STUDIO_GEMINI_KEY || config().geminiApiKey || '';
 const geminiModel = () => config().geminiModel || 'gemini-3.5-flash-lite';
-// 模型可能被下架（404）或暫時太忙（429/503），就依序換下一個
-const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest'];
-let lastGoodModel = null;
-
-async function gemini(contents, opts = {}) {
-  const key = geminiKey();
-  if (!key) throw new Error('no-key');
-  const models = [...new Set([lastGoodModel, geminiModel(), ...FALLBACK_MODELS].filter(Boolean))];
-  let err;
-  for (const m of models) {
-    try { const t = await geminiOnce(m, key, contents, opts); lastGoodModel = m; return t; }
-    catch (e) { err = e; if (!/gemini (404|429|500|503)/.test(e.message)) throw e; }
-  }
-  throw err;
-}
-
-async function geminiOnce(model, key, contents, { system, json = false, maxTokens = 600 } = {}) {
-  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({
-      contents,
-      systemInstruction: system ? { parts: [{ text: system }] } : undefined,
-      generationConfig: { maxOutputTokens: maxTokens, temperature: json ? 0.3 : 0.9, ...(json ? { responseMimeType: 'application/json' } : {}) },
-    }),
-    signal: AbortSignal.timeout(30000),
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error('gemini ' + r.status + ': ' + ((j.error && j.error.message) || '').slice(0, 160));
-  return ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('').trim();
-}
+const feeds = require('./feeds.mjs');   // 新聞、天氣、Gemini，和雲端版共用
+const gemini = (contents, opts) => { const key = geminiKey(); if (!key) throw new Error('no-key'); return feeds.gemini(contents, { ...opts, key, model: geminiModel() }); };
 
 // 錯誤記到 ~/.claude/agent-studio/server-errors.log（不含金鑰）
 function logError(where, e) {
@@ -105,158 +76,36 @@ function readUsage() {
 }
 
 // ---------- 新聞 ----------
-const FEEDS = [
-  { url: 'https://news.google.com/rss?hl=zh-TW&gl=TW&ceid=TW:zh-Hant', source: null, via: 'Google 新聞焦點', take: 15 },
-  { url: 'https://feeds.feedburner.com/rsscna/politics', source: '中央社', via: '中央社', take: 8 },
-  { url: 'https://feeds.feedburner.com/rsscna/intworld', source: '中央社', via: '中央社', take: 8 },
-  { url: 'https://feeds.bbci.co.uk/zhongwen/trad/rss.xml', source: 'BBC 中文', via: 'BBC 中文', take: 8 },
-];
 const NEWS_FILE = path.join(ROOT, 'news.json');
-const HEADLINE_TTL = 60 * 60 * 1000;
+const { HEADLINE_TTL, WEATHER_TTL, dayKey } = feeds;
 let news = (() => { try { return JSON.parse(fs.readFileSync(NEWS_FILE, 'utf8')); } catch { return { items: [], fetchedAt: 0, summary: null }; } })();
 let newsBusy = null;
-
-const decode = s => String(s || '')
-  .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
-  .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&');
-const strip = s => decode(s).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-const tag = (xml, t) => { const m = xml.match(new RegExp('<' + t + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + t + '>')); return m ? m[1] : ''; };
-
-async function fetchFeed(f) {
-  const r = await fetch(f.url, { headers: { 'User-Agent': 'Mozilla/5.0 AgentStudio' }, signal: AbortSignal.timeout(12000) });
-  if (!r.ok) throw new Error(f.url + ' ' + r.status);
-  const xml = await r.text();
-  const items = [];
-  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
-    const it = m[1];
-    let title = strip(tag(it, 'title'));
-    const source = f.source || strip(tag(it, 'source')) || 'Google 新聞';
-    if (!f.source && title.endsWith(' - ' + source)) title = title.slice(0, -(source.length + 3));
-    const link = strip(tag(it, 'link'));
-    const time = Date.parse(strip(tag(it, 'pubDate'))) || null;
-    const desc = f.source ? strip(tag(it, 'description')).slice(0, 160) : '';
-    if (title && /^https:\/\//.test(link)) items.push({ title, link, source, time, desc, via: f.via });
-    if (items.length >= f.take) break;
-  }
-  return items;
-}
-
-const dayKey = (t = Date.now()) => new Date(t).toLocaleDateString('sv-SE');   // 本地日期 YYYY-MM-DD
 
 async function refreshNews(force) {
   if (newsBusy) return newsBusy;
   newsBusy = (async () => {
-    const results = await Promise.allSettled(FEEDS.map(fetchFeed));
-    const seen = new Set(); const all = [];
-    results.forEach(r => r.status === 'fulfilled' && r.value.forEach(i => {
-      const k = i.title.replace(/\s/g, '').slice(0, 18);
-      if (!seen.has(k)) { seen.add(k); all.push(i); }
-    }));
-    const cutoff = Date.now() - 36 * 3600 * 1000;
-    const items = all.filter(i => !i.time || i.time > cutoff).sort((a, b) => (b.time || 0) - (a.time || 0)).slice(0, 36)
-      .map((i, n) => ({ id: n + 1, ...i }));
-    if (items.length) { news.items = items; news.fetchedAt = Date.now(); news.error = null; }
-    else news.error = '新聞來源暫時抓不到';
-
-    if (items.length && (force || !news.summary || news.summary.date !== dayKey() || news.summary.kind !== (geminiKey() ? 'ai' : 'top'))) {
-      try { news.summary = await summarize(items); news.summaryError = null; }
-      catch (e) { logError('summary', e); news.summary = topStories(items); news.summaryError = '重點摘要暫時產生失敗，先列出焦點頭條'; }
-    }
+    news = await feeds.loadNews(news, { key: geminiKey(), model: geminiModel(), force, onError: logError });
     try { fs.mkdirSync(ROOT, { recursive: true }); fs.writeFileSync(NEWS_FILE, JSON.stringify(news)); } catch {}
   })().finally(() => { newsBusy = null; });
   return newsBusy;
 }
 
-const ref = i => ({ title: i.title, link: i.link, source: i.source, time: i.time });
-
-// 沒有 AI 時：Google 新聞「焦點」本身就是編輯挑過的重大新聞，取前 5 則
-function topStories(items) {
-  const top = items.filter(i => i.via === 'Google 新聞焦點').slice(0, 5);
-  const pick = top.length ? top : items.slice(0, 5);
-  return { kind: 'top', date: dayKey(), generatedAt: Date.now(),
-    points: pick.map(i => ({ headline: i.title, summary: i.desc || '', refs: [ref(i)] })) };
-}
-
-async function summarize(items) {
-  if (!geminiKey()) return topStories(items);
-  const list = items.slice(0, 30).map(i => '[' + i.id + '] ' + i.title + '（' + i.source + '，' + new Date(i.time).toLocaleString('zh-TW', { hour12: false }) + '）' + (i.desc ? '：' + i.desc : '')).join('\n');
-  const text = await gemini([{ role: 'user', parts: [{ text: '以下是今天的新聞頭條：\n' + list }] }], {
-    json: true, maxTokens: 2000,
-    system: '你是新聞編輯。從清單中挑出今天最重大的 5 則事件（同一事件的多則合併），用台灣繁體中文寫重點摘要。只根據清單內容，不要補充清單沒有的事實。' +
-      '輸出 JSON 陣列，每項 {"headline":"15 字內標題","summary":"1 到 2 句說明","ids":[相關新聞編號]}，依重要性排序。',
-  });
-  const arr = JSON.parse(text);
-  const byId = new Map(items.map(i => [i.id, i]));
-  const points = (Array.isArray(arr) ? arr : []).slice(0, 5).map(p => ({
-    headline: String(p.headline || '').slice(0, 40),
-    summary: String(p.summary || '').slice(0, 200),
-    refs: (Array.isArray(p.ids) ? p.ids : []).map(id => byId.get(Number(id))).filter(Boolean).slice(0, 3).map(ref),
-  })).filter(p => p.headline && p.refs.length);
-  if (!points.length) throw new Error('empty summary');
-  return { kind: 'ai', date: dayKey(), generatedAt: Date.now(), model: lastGoodModel || geminiModel(), points };
-}
-
 // ---------- 天氣（中央氣象署開放資料） ----------
 // 金鑰放在 config.json 的 "cwaApiKey"（到 https://opendata.cwa.gov.tw 註冊會員取得），
 // 縣市放在 "weatherCities"，例如 ["臺中市", "桃園市"]。
-const CWA = process.env.AGENT_STUDIO_CWA_BASE || 'https://opendata.cwa.gov.tw/api/v1/rest/datastore/';   // 測試時可換成假伺服器
-const WEATHER_TTL = 30 * 60 * 1000;
-// 每個縣市優先用哪個測站的即時氣溫
-const MAIN_STATION = { '臺北市': '臺北', '新北市': '板橋', '桃園市': '新屋', '臺中市': '臺中', '臺南市': '臺南', '高雄市': '高雄', '基隆市': '基隆', '新竹市': '新竹', '嘉義市': '嘉義', '花蓮縣': '花蓮', '宜蘭縣': '宜蘭', '臺東縣': '臺東' };
+const CWA = process.env.AGENT_STUDIO_CWA_BASE || undefined;   // 測試時可換成假伺服器
 let weather = { cities: [], fetchedAt: 0, error: null };
 let weatherBusy = null;
 const cwaKey = () => process.env.AGENT_STUDIO_CWA_KEY || config().cwaApiKey || '';
 const cityList = () => {
   const c = config().weatherCities;
-  return (Array.isArray(c) && c.length ? c : ['臺中市', '桃園市']).map(x => String(x).replace(/台/g, '臺')).slice(0, 4);
+  return (Array.isArray(c) && c.length ? c : feeds.CITIES).map(x => String(x).replace(/台/g, '臺')).slice(0, 4);
 };
-
-async function cwa(dataset, params) {
-  const q = new URLSearchParams({ format: 'JSON', ...params });
-  const r = await fetch(CWA + dataset + '?' + q, { headers: { Authorization: cwaKey() }, signal: AbortSignal.timeout(15000) });
-  const t = await r.text();
-  if (!r.ok) throw new Error('cwa ' + r.status + ': ' + t.slice(0, 120));
-  return JSON.parse(t);
-}
-
-const num = v => { const n = parseFloat(v); return Number.isFinite(n) && n > -90 ? n : null; };
 
 async function refreshWeather() {
   if (weatherBusy) return weatherBusy;
   weatherBusy = (async () => {
-    if (!cwaKey()) { weather = { cities: [], fetchedAt: Date.now(), error: 'no-key' }; return; }
-    const cities = cityList();
-    try {
-      // 今明 36 小時預報：天氣現象 Wx、降雨機率 PoP、最低／最高溫 MinT／MaxT、舒適度 CI
-      const fc = await cwa('F-C0032-001', { locationName: cities.join(',') });
-      const locs = (fc.records && fc.records.location) || [];
-      // 即時觀測（局屬氣象站）：現在氣溫
-      let stations = [];
-      try { const ob = await cwa('O-A0003-001', {}); stations = (ob.records && (ob.records.Station || ob.records.location)) || []; }
-      catch (e) { logError('weather-obs', e); }
-
-      weather.cities = cities.map(name => {
-        const loc = locs.find(l => l.locationName === name);
-        const el = n => ((loc && loc.weatherElement) || []).find(e => e.elementName === n);
-        const times = (el('Wx') || {}).time || [];
-        const periods = times.map((t, i) => {
-          const at = (n, k = 'parameterName') => { const x = (el(n) || {}).time; return x && x[i] && x[i].parameter ? x[i].parameter[k] : null; };
-          return { start: Date.parse(String(t.startTime).replace(' ', 'T') + '+08:00'), end: Date.parse(String(t.endTime).replace(' ', 'T') + '+08:00'),
-            wx: at('Wx'), wxCode: num(at('Wx', 'parameterValue')), pop: num(at('PoP')), minT: num(at('MinT')), maxT: num(at('MaxT')), ci: at('CI') };
-        });
-        const inCity = stations.filter(s => s.GeoInfo && String(s.GeoInfo.CountyName).replace(/台/g, '臺') === name && s.WeatherElement && num(s.WeatherElement.AirTemperature) !== null);
-        const st = inCity.find(s => s.StationName === MAIN_STATION[name]) || inCity[0];
-        const now = st ? { temp: num(st.WeatherElement.AirTemperature), weather: st.WeatherElement.Weather && st.WeatherElement.Weather !== '-99' ? st.WeatherElement.Weather : null,
-          humidity: num(st.WeatherElement.RelativeHumidity), station: st.StationName, time: Date.parse((st.ObsTime && st.ObsTime.DateTime) || '') || null } : null;
-        return { name, now, periods, missing: !loc };
-      });
-      weather.fetchedAt = Date.now(); weather.error = null;
-    } catch (e) {
-      logError('weather', e);
-      weather.error = /cwa 401/.test(e.message) ? 'bad-key' : '氣象署資料暫時抓不到';
-      weather.fetchedAt = Date.now();
-    }
+    weather = await feeds.loadWeather(weather, { key: cwaKey(), cities: cityList(), base: CWA, onError: logError });
   })().finally(() => { weatherBusy = null; });
   return weatherBusy;
 }
@@ -329,6 +178,11 @@ async function chat(body) {
 // ---------- 辦公室日常（待辦、提醒、交辦）----------
 const life = require('./life')({ root: ROOT, config, weatherText, getNews: () => news, getSessions: readSessions, logError });
 
+// ---------- 雲端版同步（config.json 沒有 cloud 就不會連線）----------
+let cloud = null;   // 手機和 Duet 回報的任務從這裡來，只拿來顯示，不會再送回雲端
+const startCloud = () => cloud = require('./cloud-sync')({ config, logError, applyOps: life.applyCloud,
+  read: () => ({ sessions: readSessions(), usage: readUsage(), weather: { ...weather, ok: !weather.error }, news, life: life.view() }) });
+
 // ---------- HTTP ----------
 let lastViewAt = 0;
 const VIEWING_MS = 90 * 1000;   // 背景分頁會被降速（最慢約一分鐘抓一次），所以寬鬆一點
@@ -347,8 +201,8 @@ const server = http.createServer(async (req, res) => {
   try {
     // 只接受本機頁面送來的 POST，避免其他網站偷打這個伺服器
     if (req.method === 'POST' && req.headers.origin && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(req.headers.origin)) return send(res, 403, { error: 'forbidden' });
-    if (url === '/api/ping') return send(res, 200, { ok: true, viewing: Date.now() - lastViewAt < VIEWING_MS });
-    if (url === '/api/state') { lastViewAt = Date.now(); return send(res, 200, { now: Date.now(), sessions: readSessions() }); }
+    if (url === '/api/ping') return send(res, 200, { ok: true, viewing: Date.now() - lastViewAt < VIEWING_MS, cloud: cloud && cloud.connected(), cloudFeeds: cloud && cloud.feeds() });
+    if (url === '/api/state') { lastViewAt = Date.now(); return send(res, 200, { now: Date.now(), sessions: [...(cloud ? cloud.remote() : []), ...readSessions()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)) }); }
     if (url === '/api/usage') return send(res, 200, { now: Date.now(), usage: readUsage(), ai: !!geminiKey() });
     if (url === '/api/life') {
       if (req.method !== 'POST') return send(res, 200, life.view());
@@ -368,9 +222,11 @@ const server = http.createServer(async (req, res) => {
       const { id } = await readBody(req);
       // 只接受像 session id 的字串，避免刪到資料夾外的檔案
       if (typeof id !== 'string' || !/^[\w-]{1,100}$/.test(id)) return send(res, 400, { error: 'bad id' });
+      if (cloud) cloud.dismiss(id);
       try { fs.unlinkSync(path.join(DIR, id + '.json')); } catch {}
       return send(res, 200, { ok: true });
     }
+    if (url === '/api/cloud/refresh' && req.method === 'POST') { const { kind } = await readBody(req); return send(res, 200, { sent: ['news', 'weather'].includes(kind) && !!cloud && cloud.refresh(kind) }); }   // 測試雲端抓不抓得到
     if (url === '/api/weather/refresh' && req.method === 'POST') { await refreshWeather(); return send(res, 200, weather); }
     if (url === '/api/news/refresh' && req.method === 'POST') { await refreshNews(true); return send(res, 200, news); }
     if (url === '/api/chat' && req.method === 'POST') return send(res, 200, await chat(await readBody(req)));
@@ -398,4 +254,4 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.on('error', e => { if (e.code === 'EADDRINUSE') process.exit(0); throw e; });
-server.listen(PORT, '127.0.0.1', () => { life.start(); refreshWeather().catch(() => {}); refreshNews(false); console.log('Agent Studio → http://localhost:' + PORT); });
+server.listen(PORT, '127.0.0.1', () => { life.start(); startCloud(); refreshWeather().catch(() => {}); refreshNews(false); console.log('Agent Studio → http://localhost:' + PORT); });

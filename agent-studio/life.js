@@ -174,7 +174,30 @@ module.exports = function createLife({ root, config, weatherText, getNews, getSe
     'ask': b => { const t = text(b.text, 500); if (!t) throw new Error('要寫交辦內容'); S.asks.push({ id: newId(), text: t, at: Date.now() }); setImmediate(pump); },
     'daily': () => { if (busy) throw new Error('Claude 還在忙'); setImmediate(() => runDaily(true)); },
   };
+  // 雲端版送來的操作。只收這幾種，內容在這裡重新檢查；uid 記下來，斷線重送也不會做兩次
+  const at = o => Number.isFinite(o.at) && o.at > Date.now() - 60 * 864e5 && o.at <= Date.now() + 60000 ? o.at : Date.now();
+  const cid = s => typeof s === 'string' && /^c[\w-]{8,50}$/.test(s) ? s : 'c' + newId();
+  const CLOUD = {
+    'todo.add': o => { OPS['todo.add'](o); Object.assign(S.todos[S.todos.length - 1], { id: cid(o.id), at: at(o) }); },
+    'todo.done': o => { OPS['todo.done'](o); const t = S.todos.find(x => x.id === o.id); if (t && o.done) t.doneAt = at(o); },
+    'todo.del': o => OPS['todo.del'](o),
+    'event.add': o => { OPS['event.add'](o); S.events[S.events.length - 1].id = cid(o.id); },
+    'event.del': o => OPS['event.del'](o),
+    'water.add': o => { const t = at(o), d = dayOf(new Date(t)); (S.water[d] = S.water[d] || []).push(t); S.water[d].sort((a, b) => a - b); },
+    'water.undo': o => { (S.water[dayOf(new Date(at(o)))] || []).pop(); },
+    'focus.start': o => { const t = at(o); if (t + 25 * 60000 > Date.now()) S.focus = { start: t, end: t + 25 * 60000 }; },
+    'focus.stop': () => { S.focus = null; },
+  };
+  function applyCloud(list) {
+    const seen = new Set(S.last.cloud || []);
+    for (const o of list) {
+      if (!o || typeof o.uid !== 'string' || seen.has(o.uid)) continue; seen.add(o.uid);
+      try { if (Object.hasOwn(CLOUD, o.op)) CLOUD[o.op](o); } catch (e) { logError('cloud', e); }
+    }
+    S.last.cloud = [...seen].slice(-1000); save();
+  }
   return {
+    applyCloud,
     view: () => ({ ...S, last: undefined, today: dayOf(), focusCount: S.last.focusDay === dayOf() ? S.last.focusCount : 0, summary: summary(), holidays: { ...holidays[new Date().getFullYear()], ...holidays[new Date().getFullYear() + 1] }, busy, claudeError }),
     op(b) { const f = Object.hasOwn(OPS, b.op) && OPS[b.op]; if (!f) throw new Error('不認得的操作'); f(b); save(); return this.view(); },
     tick, start() { setInterval(() => { try { tick(); } catch (e) { logError('tick', e); } }, 15000).unref(); pump(); },
